@@ -51,16 +51,17 @@ onMounted(load)
         <div class="col-4">
           <div class="card dark" style="height:100%">
             <div class="card-kicker">Design Principle</div>
-            <div style="font-size:28px;font-weight:700;letter-spacing:-0.04em;line-height:1.1;margin-top:10px">
-              Clarity<br />Order<br />Function
+            <div class="display-block" style="margin-top:10px">
+              Focus<br />Order<br />Signal
             </div>
-            <div class="divider" style="background:rgba(252,251,247,.22)" />
-            <p class="small" style="color:rgba(252,251,247,.66);line-height:1.8">
-              网格、字体、层级、对齐、留白。界面不为装饰服务，为信息本身服务。
+            <div class="divider" style="background:rgba(255,255,255,.16)" />
+            <p class="small" style="color:rgba(255,255,255,.66);line-height:1.8">
+              每页只有一个视觉焦点：一个主指标、一个主操作。其余信息退到中性层，颜色只服务重点。
             </p>
             <div class="row" style="margin-top:14px">
-              <span class="tag" style="border-color:#fcfbf7;color:#fcfbf7">SWISS STYLE</span>
-              <span class="tag" style="border-color:#fcfbf7;color:#fcfbf7">12 COL</span>
+              <span class="tag tag-soft">HIERARCHY FIRST</span>
+              <span class="tag tag-soft">12 COL</span>
+              <span class="tag tag-soft">ONE ACCENT</span>
             </div>
           </div>
         </div>

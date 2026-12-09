@@ -77,27 +77,27 @@ const trendOption = computed(() => {
     grid: { left: 42, right: 42, top: 22, bottom: 26 },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#1b1b1b',
-      borderColor: '#333',
-      textStyle: { color: '#f2efe8', fontSize: 11 },
+      backgroundColor: '#0c0d10',
+      borderColor: '#262931',
+      textStyle: { color: '#e8eaed', fontSize: 11 },
     },
     xAxis: {
       type: 'category',
       data: rows.map((r) => r.t),
-      axisLine: { lineStyle: { color: '#333333' } },
+      axisLine: { lineStyle: { color: '#262931' } },
       axisTick: { show: false },
-      axisLabel: { color: '#8a857c', fontSize: 9, fontFamily: 'monospace' },
+      axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
     },
     yAxis: [
       {
         type: 'value',
-        splitLine: { lineStyle: { color: '#242424', type: 'dashed' } },
-        axisLabel: { color: '#8a857c', fontSize: 9, fontFamily: 'monospace' },
+        splitLine: { lineStyle: { color: '#1d2027', type: 'dashed' } },
+        axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
       },
       {
         type: 'value',
         splitLine: { show: false },
-        axisLabel: { color: '#8a857c', fontSize: 9, fontFamily: 'monospace' },
+        axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
       },
     ],
     series: [
@@ -106,8 +106,8 @@ const trendOption = computed(() => {
         type: 'line',
         data: rows.map((r) => r.online),
         symbol: 'none',
-        lineStyle: { color: '#ff3b30', width: 2 },
-        areaStyle: { color: 'rgba(255,59,48,.12)' },
+        lineStyle: { color: '#34d399', width: 2 },
+        areaStyle: { color: 'rgba(52,211,153,.12)' },
       },
       {
         name: '点击',
@@ -115,7 +115,7 @@ const trendOption = computed(() => {
         yAxisIndex: 1,
         data: rows.map((r) => r.clicks),
         symbol: 'none',
-        lineStyle: { color: '#3ddc84', width: 1.5 },
+        lineStyle: { color: '#5b7cff', width: 1.5 },
       },
     ],
   }
@@ -305,19 +305,24 @@ const kpis = computed(() => {
 
 <style scoped>
 .console-page {
-  --c-bg: #0b0b0b;
-  --c-panel: #141414;
-  --c-panel-2: #191919;
-  --c-line: #2c2c2c;
-  --c-text: #f2efe8;
-  --c-muted: #8a857c;
-  --c-red: #ff3b30;
-  --c-green: #3ddc84;
-  --c-amber: #f2b84b;
-  margin: -36px -40px -80px;
-  padding: 24px 32px 48px;
-  min-height: calc(100vh - 62px);
-  background: var(--c-bg);
+  --c-bg: #0c0d10;
+  --c-panel: #13151a;
+  --c-panel-2: #191b21;
+  --c-line: #262931;
+  --c-text: #e8eaed;
+  --c-muted: #7b808a;
+  --c-red: #f87171;
+  --c-green: #34d399;
+  --c-amber: #fbbf24;
+  --c-blue: #5b7cff;
+  margin: -32px -36px -72px;
+  padding: 22px 28px 52px;
+  min-height: calc(100vh - 58px);
+  background-color: var(--c-bg);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 72px 72px;
   color: var(--c-text);
 }
 
@@ -327,7 +332,7 @@ const kpis = computed(() => {
   text-align: center;
   font-family: var(--mono);
   font-size: 10px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--c-muted);
 }
@@ -335,32 +340,34 @@ const kpis = computed(() => {
 .live-bar {
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--c-line);
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--c-line);
 }
 
 .live-state {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--c-red);
-  color: #fff;
-  padding: 7px 10px;
+  background: var(--c-green);
+  color: #101010;
+  border: 2px solid var(--c-text);
+  padding: 6px 9px;
   font-family: var(--mono);
   font-size: 10px;
-  letter-spacing: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
 }
 
 .live-dot {
   width: 7px;
   height: 7px;
-  background: #fff;
+  background: #101010;
   animation: pulse 1.2s steps(2, start) infinite;
 }
 
 @keyframes pulse {
-  50% { opacity: 0.2; }
+  50% { opacity: 0.15; }
 }
 
 .live-title {
@@ -371,16 +378,18 @@ const kpis = computed(() => {
 .live-kicker {
   font-family: var(--mono);
   font-size: 8px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--c-muted);
 }
 
 .live-title h1 {
   margin: 3px 0 0;
+  font-family: var(--display);
   font-size: 24px;
   line-height: 1.15;
   letter-spacing: -0.03em;
+  font-weight: 900;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -388,7 +397,7 @@ const kpis = computed(() => {
 
 .live-time {
   border-left: 1px solid var(--c-line);
-  padding-left: 22px;
+  padding-left: 20px;
 }
 
 .live-clock {
@@ -396,6 +405,7 @@ const kpis = computed(() => {
   font-family: var(--mono);
   font-size: 24px;
   letter-spacing: 0.04em;
+  color: var(--c-green);
 }
 
 .live-actions {
@@ -404,17 +414,21 @@ const kpis = computed(() => {
 }
 
 .console-btn {
-  border: 1px solid var(--c-line);
+  border: 1.5px solid var(--c-line);
   background: transparent;
   color: var(--c-text);
   padding: 8px 12px;
   font-family: var(--mono);
   font-size: 9px;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
 }
 
 .console-btn:hover {
+  background: var(--c-text);
+  color: #101010;
   border-color: var(--c-text);
 }
 
@@ -423,20 +437,30 @@ const kpis = computed(() => {
   color: var(--c-red);
 }
 
+.console-btn-red:hover {
+  background: var(--c-red);
+  color: #101010;
+  border-color: var(--c-red);
+}
+
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  border-bottom: 1px solid var(--c-line);
+  border: 2px solid var(--c-text);
+  margin-top: 16px;
 }
 
 .console-kpi {
-  padding: 16px 14px 14px;
-  border-right: 1px solid var(--c-line);
+  padding: 14px 13px 12px;
+  border-right: 1.5px solid var(--c-line);
 }
 
 .console-kpi:last-child {
   border-right: 0;
 }
+
+.console-kpi:nth-child(1) { background: #171a20; }
+.console-kpi.alert { background: rgba(255, 106, 90, 0.14); }
 
 .console-kpi.alert .console-value {
   color: var(--c-amber);
@@ -445,21 +469,23 @@ const kpis = computed(() => {
 .console-label {
   font-family: var(--mono);
   font-size: 8px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--c-muted);
 }
 
 .console-value {
   margin-top: 7px;
-  font-family: var(--mono);
+  font-family: var(--display);
   font-size: 27px;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
+  font-weight: 900;
 }
 
 .console-unit {
   margin-left: 3px;
+  font-family: var(--mono);
   font-size: 9px;
   color: var(--c-muted);
 }
@@ -479,7 +505,7 @@ const kpis = computed(() => {
 }
 
 .console-panel {
-  border: 1px solid var(--c-line);
+  border: 1.5px solid var(--c-line);
   background: var(--c-panel);
   padding: 16px;
 }
@@ -494,26 +520,29 @@ const kpis = computed(() => {
 
 .console-panel-head h2 {
   margin: 4px 0 0;
-  font-size: 16px;
-  line-height: 1.3;
+  font-family: var(--display);
+  font-size: 17px;
+  line-height: 1.25;
   letter-spacing: -0.02em;
+  font-weight: 900;
 }
 
 .console-tag {
   display: inline-flex;
-  border: 1px solid var(--c-line);
-  padding: 2px 7px;
+  border: 1.5px solid var(--c-line);
+  padding: 2px 6px;
   font-family: var(--mono);
   font-size: 8px;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--c-muted);
   white-space: nowrap;
 }
 
 .console-tag-live {
-  border-color: var(--c-red);
-  color: var(--c-red);
+  border-color: var(--c-green);
+  color: var(--c-green);
 }
 
 .console-tag-red {
@@ -534,36 +563,43 @@ const kpis = computed(() => {
 .product-visual {
   position: relative;
   min-height: 150px;
-  border: 1px solid var(--c-line);
+  border: 2px solid var(--c-text);
   background:
-    linear-gradient(135deg, rgba(255, 59, 48, 0.16), transparent 55%),
-    repeating-linear-gradient(0deg, #1b1b1b, #1b1b1b 10px, #171717 10px, #171717 20px);
+    repeating-linear-gradient(0deg, #1d1d1d, #1d1d1d 9px, #161616 9px, #161616 18px);
   overflow: hidden;
 }
 
 .product-swatch {
   position: absolute;
-  inset: 26px;
-  border: 1px solid rgba(242, 239, 232, 0.28);
-  background: linear-gradient(145deg, #d8d1c2, #8c8374);
-  box-shadow: 18px 18px 0 rgba(0, 0, 0, 0.25);
+  inset: 24px;
+  border: 2px solid #101010;
+  background: var(--c-blue);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.5);
+}
+
+.product-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 22px;
+  border: 2px solid rgba(16, 16, 16, 0.35);
 }
 
 .product-visual-label {
   position: absolute;
   left: 8px;
-  bottom: 8px;
+  bottom: 7px;
   font-family: var(--mono);
   font-size: 7px;
-  letter-spacing: 0.16em;
-  color: rgba(242, 239, 232, 0.52);
+  letter-spacing: 0.14em;
+  color: rgba(242, 239, 230, 0.6);
 }
 
 .current-price {
-  font-family: var(--mono);
-  font-size: 36px;
+  font-family: var(--display);
+  font-size: 38px;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.05em;
+  font-weight: 900;
 }
 
 .current-meta {
@@ -583,8 +619,9 @@ const kpis = computed(() => {
 
 .current-points span {
   border: 1px solid var(--c-line);
-  padding: 3px 7px;
-  font-size: 10px;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 9px;
   color: var(--c-muted);
 }
 
@@ -598,8 +635,8 @@ const kpis = computed(() => {
 
 .next-chip {
   border: 1px solid var(--c-line);
-  padding: 3px 7px;
-  font-size: 10px;
+  padding: 3px 6px;
+  font-size: 9.5px;
   color: var(--c-text);
 }
 
@@ -608,7 +645,7 @@ const kpis = computed(() => {
   gap: 14px;
   font-family: var(--mono);
   font-size: 8px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--c-muted);
 }
 
@@ -619,13 +656,13 @@ const kpis = computed(() => {
 }
 
 .legend i {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   display: inline-block;
 }
 
-.legend-red { background: var(--c-red); }
-.legend-green { background: var(--c-green); }
+.legend-red { background: var(--c-green); }
+.legend-green { background: #5c7cff; }
 
 .console-table-wrap {
   overflow-x: auto;
@@ -640,22 +677,31 @@ const kpis = computed(() => {
 .console-table th {
   text-align: left;
   padding: 7px 6px;
-  border-bottom: 1px solid var(--c-line);
+  background: #181b21;
+  border-bottom: 1.5px solid var(--c-line);
   font-family: var(--mono);
   font-size: 7px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--c-muted);
-  font-weight: 400;
+  color: #e8eaed;
+  font-weight: 700;
 }
 
 .console-table td {
   padding: 9px 6px;
-  border-bottom: 1px solid #222;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.console-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .console-table tr.active td {
-  background: rgba(255, 59, 48, 0.08);
+  background: rgba(91, 124, 255, 0.08);
+}
+
+.console-table tr.active td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-green);
 }
 
 .console-table .mono {
@@ -663,7 +709,7 @@ const kpis = computed(() => {
 }
 
 .alert-panel {
-  border-color: rgba(255, 59, 48, 0.45);
+  border-color: var(--c-red);
 }
 
 .alert-row {
@@ -671,7 +717,7 @@ const kpis = computed(() => {
   grid-template-columns: 48px 1fr;
   gap: 8px;
   padding: 9px 0;
-  border-bottom: 1px solid #222;
+  border-bottom: 1px solid #2a2a2a;
 }
 
 .alert-row:last-child {
@@ -698,7 +744,7 @@ const kpis = computed(() => {
 
 .cue-row {
   padding: 9px 0;
-  border-bottom: 1px solid #222;
+  border-bottom: 1px solid #2a2a2a;
 }
 
 .cue-row:last-child {
@@ -710,14 +756,14 @@ const kpis = computed(() => {
   margin-bottom: 3px;
   font-family: var(--mono);
   font-size: 8px;
-  letter-spacing: 0.12em;
-  color: var(--c-red);
+  letter-spacing: 0.1em;
+  color: var(--c-blue);
   text-transform: uppercase;
 }
 
 .cue-text {
   font-size: 11px;
-  line-height: 1.65;
+  line-height: 1.6;
   color: var(--c-text);
 }
 
@@ -726,7 +772,7 @@ const kpis = computed(() => {
   grid-template-columns: 62px 1fr;
   gap: 8px;
   padding: 7px 0;
-  border-bottom: 1px solid #222;
+  border-bottom: 1px solid #2a2a2a;
   font-size: 11px;
 }
 
@@ -750,7 +796,7 @@ const kpis = computed(() => {
   gap: 8px;
   align-items: start;
   padding: 8px 0;
-  border-bottom: 1px solid #222;
+  border-bottom: 1px solid #2a2a2a;
   font-size: 11px;
 }
 
@@ -759,8 +805,10 @@ const kpis = computed(() => {
 }
 
 .clip-score {
-  color: var(--c-red);
-  font-size: 12px;
+  color: var(--c-green);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .clip-text {
@@ -775,7 +823,7 @@ const kpis = computed(() => {
 
 @media (max-width: 1100px) {
   .console-page {
-    margin: -24px -20px -60px;
+    margin: -24px -20px -64px;
     padding: 20px;
   }
 
@@ -821,7 +869,7 @@ const kpis = computed(() => {
   }
 
   .console-value {
-    font-size: 23px;
+    font-size: 22px;
   }
 }
 </style>

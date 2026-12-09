@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 
-const base = 'http://127.0.0.1:5173'
+const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
 const errors = []
 
 const browser = await chromium.launch()

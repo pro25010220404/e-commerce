@@ -109,9 +109,6 @@ const totalSamples = computed(() => insights.value.reduce((sum, i) => sum + i.so
     >
       <template #actions>
         <button class="btn btn-sm" @click="loadInsights">刷新</button>
-        <button class="btn btn-sm btn-red" :disabled="analyzing || !merchantId" @click="runAnalyze">
-          {{ analyzing ? '分析中…' : '运行 AI 洞察 →' }}
-        </button>
       </template>
     </PageHeader>
 
@@ -148,33 +145,37 @@ const totalSamples = computed(() => insights.value.reduce((sum, i) => sum + i.so
     <div v-else-if="error" class="empty">{{ error }}</div>
 
     <template v-else>
-      <div class="grid" style="margin-bottom:22px">
-        <div class="col-3">
-          <div class="card red">
-            <div class="stat-label" style="color:rgba(255,255,255,.7)">Personas</div>
-            <div class="stat-value">{{ counts.persona }}<span class="stat-unit" style="color:rgba(255,255,255,.7)">类</span></div>
-            <div class="stat-note" style="color:rgba(255,255,255,.75);border-color:rgba(255,255,255,.35)">人群画像</div>
+      <div class="focus-band">
+        <div class="focus-main">
+          <div>
+            <div class="focus-kicker">核心产出 / 评论洞察</div>
+            <div class="focus-value">{{ insights.length }}<span>条</span></div>
+            <div class="focus-sub">来自 {{ totalSamples }} 条评论样本，每条都附原话证据</div>
           </div>
+          <button class="focus-link" :disabled="analyzing" @click="runAnalyze">
+            {{ analyzing ? '分析中…' : '运行 AI 洞察 →' }}
+          </button>
         </div>
-        <div class="col-3">
-          <div class="card dark">
-            <div class="stat-label" style="color:rgba(255,255,255,.6)">Pains</div>
-            <div class="stat-value">{{ counts.pain }}<span class="stat-unit" style="color:rgba(255,255,255,.6)">类</span></div>
-            <div class="stat-note" style="color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.22)">高频异议</div>
+        <div class="focus-metrics">
+          <div class="focus-metric">
+            <span>人群画像</span>
+            <strong>{{ counts.persona }}<em>类</em></strong>
+            <small>谁在买</small>
           </div>
-        </div>
-        <div class="col-3">
-          <div class="card">
-            <div class="stat-label">Selling Points</div>
-            <div class="stat-value">{{ counts.selling_point }}<span class="stat-unit">个</span></div>
-            <div class="stat-note">可拍卖点</div>
+          <div class="focus-metric">
+            <span>高频异议</span>
+            <strong>{{ counts.pain }}<em>类</em></strong>
+            <small>为什么不买</small>
           </div>
-        </div>
-        <div class="col-3">
-          <div class="card">
-            <div class="stat-label">Angles</div>
-            <div class="stat-value">{{ counts.angle }}<span class="stat-unit">个</span></div>
-            <div class="stat-note">内容角度</div>
+          <div class="focus-metric">
+            <span>可拍卖点</span>
+            <strong>{{ counts.selling_point }}<em>个</em></strong>
+            <small>讲什么</small>
+          </div>
+          <div class="focus-metric">
+            <span>内容角度</span>
+            <strong>{{ counts.angle }}<em>个</em></strong>
+            <small>怎么切入</small>
           </div>
         </div>
       </div>

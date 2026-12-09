@@ -63,7 +63,7 @@ function fill(user: string, pass: string) {
           商家、评论、脚本、直播切片与成交数据，在同一张桌上。
         </p>
         <div class="login-left-meta">
-          <span>CLARITY</span><span>ORDER</span><span>FUNCTION</span>
+          <span>WARMTH</span><span>ORDER</span><span>CRAFT</span>
         </div>
       </div>
 
