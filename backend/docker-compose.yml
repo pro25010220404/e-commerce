@@ -1,0 +1,136 @@
+name: yanxuan
+
+# 统一的应用环境变量；.env 存在时优先读取，缺省值保证开箱可跑
+x-app-environment: &app-environment
+  APP_ENV: ${APP_ENV:-dev}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-yanxuan}:${POSTGRES_PASSWORD:-yanxuan}@postgres:5432/${POSTGRES_DB:-yanxuan}
+  AUTH_SECRET: ${AUTH_SECRET:-yanxuan-compose-secret-change-me-32bytes}
+  TOKEN_TTL_MINUTES: ${TOKEN_TTL_MINUTES:-1440}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+  UPLOAD_DIR: /app/data/uploads
+  AUTO_CREATE_TABLES: "false"
+  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_API_BASE: ${LLM_API_BASE:-}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-mock}
+  ASR_PROVIDER: ${ASR_PROVIDER:-mock}
+  DAILY_AI_BUDGET_CENTS: ${DAILY_AI_BUDGET_CENTS:-3000}
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+
+services:
+  api:
+    build:
+      context: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-environment
+      # 默认本地线程池；打开 async profile 时把该值改为 celery
+      TASK_BACKEND: ${TASK_BACKEND:-local}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        alembic upgrade head
+        python -c "from app.db import SessionLocal; from app.seed import seed; db = SessionLocal(); seed(db); db.close()"
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/app/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    profiles: ["async"]
+    build:
+      context: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-environment
+      TASK_BACKEND: celery
+    command:
+      - celery
+      - -A
+      - app.worker.celery_app
+      - worker
+      - --loglevel=info
+      - --concurrency=2
+      - --queues=yanxuan
+    volumes:
+      - uploads:/app/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery -A app.worker.celery_app inspect ping --timeout 5 | grep -q pong
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    # pgvector/pgvector 官方镜像已预装 vector 扩展；当前表结构尚未使用向量列，
+    # 需要时执行 CREATE EXTENSION IF NOT EXISTS vector; 即可。
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-yanxuan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yanxuan}
+      POSTGRES_DB: ${POSTGRES_DB:-yanxuan}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

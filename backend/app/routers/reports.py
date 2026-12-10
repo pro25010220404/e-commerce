@@ -1,19 +1,31 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..core.context import get_client_ip, get_request_id
+from ..core.permissions import ensure_merchant_access, require_roles
+from ..core.security import get_current_user
 from ..db import get_db
-from ..models import Content, LiveSession, Merchant, MetricSnapshot
+from ..models import Content, LiveSession, Merchant, MetricSnapshot, User
+from ..schemas import WeeklyReportGenerate
 from ..serializers import content_dict
 from ..services.ai import weekly_summary
+from ..services.reports import generate_weekly_report, get_weekly_report
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
+v1_router = APIRouter(tags=["reports-v1"])
 
 
 @router.get("/weekly")
-def weekly(merchant_id: int | None = None, db: Session = Depends(get_db)):
+def weekly(
+    merchant_id: int | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if merchant_id is not None:
+        ensure_merchant_access(user, merchant_id)
     cutoff = datetime.utcnow() - timedelta(days=6)
     q = db.query(MetricSnapshot).filter(
         MetricSnapshot.content_id.is_(None),
@@ -100,3 +112,48 @@ def weekly(merchant_id: int | None = None, db: Session = Depends(get_db)):
         "summary": summary["summary"],
         "next_actions": summary["next_actions"],
     }
+
+
+# ============================================================
+# /api/v1/reports/*：新接口；旧 /api/reports/weekly 保持不变
+# ============================================================
+
+
+@v1_router.get("/api/v1/reports/weekly", summary="读取周报")
+def weekly_v1(
+    merchant_id: int = Query(..., ge=1, description="商家 ID，必填"),
+    week_start: date | None = Query(None, description="任意一天，服务端归一到周一"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """优先返回已保存周报；没有保存记录时返回实时计算的预览，不写库。
+
+    请求示例：GET /api/v1/reports/weekly?merchant_id=1&week_start=2026-12-07
+    """
+    return get_weekly_report(
+        db,
+        merchant_id=merchant_id,
+        week_start=week_start,
+        user=user,
+    )
+
+
+@v1_router.post("/api/v1/reports/weekly/generate", summary="生成并保存周报")
+def generate_weekly_v1(
+    payload: WeeklyReportGenerate,
+    request: Request,
+    user: User = Depends(require_roles("operator", "editor")),
+    db: Session = Depends(get_db),
+):
+    """先算好全部数字，再让 LLM 只基于这些数字写总结，最后写 Report(type=weekly)。
+
+    请求示例：{"merchant_id": 1, "week_start": "2026-12-07"}
+    """
+    return generate_weekly_report(
+        db,
+        merchant_id=payload.merchant_id,
+        week_start=payload.week_start,
+        user=user,
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )

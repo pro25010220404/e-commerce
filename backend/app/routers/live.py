@@ -1,19 +1,41 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from ..core.audit import record
+from ..core.context import get_client_ip, get_request_id
+from ..core.permissions import ensure_merchant_access, require_roles
+from ..core.security import get_current_user
 from ..db import get_db
-from ..models import Clip, LiveSession, Merchant, Product
-from ..schemas import ClipStatusUpdate
-from ..serializers import clip_dict, product_dict, session_dict
+from ..models import Clip, LiveSession, Merchant, Product, User
+from ..schemas import ClipReviewRequest, ClipStatusUpdate, LiveSessionCreate
+from ..serializers import clip_dict, content_dict, product_dict, session_dict
 from ..services.ai import process_live_session
+from ..services.clips import (
+    clip_to_content,
+    create_live_session,
+    get_live_session,
+    list_live_sessions,
+    list_session_clips,
+    review_clip,
+)
+from ..services.tasks import enqueue
 
 router = APIRouter(prefix="/api/live", tags=["live"])
+v1_router = APIRouter(tags=["live-v1"])
+
+LIVE_ROLES = ("clipper", "operator", "editor")
 
 
 @router.get("/sessions")
-def list_sessions(merchant_id: int | None = None, db: Session = Depends(get_db)):
+def list_sessions(
+    merchant_id: int | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if merchant_id is not None:
+        ensure_merchant_access(user, merchant_id)
     q = db.query(LiveSession)
     if merchant_id:
         q = q.filter(LiveSession.merchant_id == merchant_id)
@@ -23,19 +45,31 @@ def list_sessions(merchant_id: int | None = None, db: Session = Depends(get_db))
 
 
 @router.get("/sessions/{session_id}/clips")
-def list_clips(session_id: int, db: Session = Depends(get_db)):
+def list_clips(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     session = db.get(LiveSession, session_id)
     if not session:
         raise HTTPException(404, "session not found")
+    ensure_merchant_access(user, session.merchant_id)
     clips = db.query(Clip).filter(Clip.session_id == session_id).order_by(Clip.score.desc()).all()
     return [clip_dict(c) for c in clips]
 
 
 @router.post("/sessions/{session_id}/process")
-def process_session(session_id: int, db: Session = Depends(get_db)):
+def process_session(
+    session_id: int,
+    request: Request,
+    user: User = Depends(require_roles("clipper")),
+    db: Session = Depends(get_db),
+):
     session = db.get(LiveSession, session_id)
     if not session:
         raise HTTPException(404, "session not found")
+    ensure_merchant_access(user, session.merchant_id)
+    before_count = db.query(Clip).filter(Clip.session_id == session_id).count()
     db.query(Clip).filter(Clip.session_id == session_id).delete()
     clips = process_live_session(session)
     rows = []
@@ -52,6 +86,17 @@ def process_session(session_id: int, db: Session = Depends(get_db)):
         rows.append(row)
     session.status = "done"
     session.clip_count = len(rows)
+    record(
+        db,
+        user,
+        "PROCESS",
+        "live_session",
+        session.id,
+        before={"clip_count": before_count},
+        after={"clip_count": len(rows)},
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
     db.commit()
     for row in rows:
         db.refresh(row)
@@ -59,10 +104,15 @@ def process_session(session_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/sessions/{session_id}/console")
-def console(session_id: int, db: Session = Depends(get_db)):
+def console(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     session = db.get(LiveSession, session_id)
     if not session:
         raise HTTPException(404, "session not found")
+    ensure_merchant_access(user, session.merchant_id)
     merchant = db.get(Merchant, session.merchant_id)
     products = (
         db.query(Product)
@@ -136,13 +186,181 @@ def console(session_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/clips/{clip_id}")
-def update_clip(clip_id: int, payload: ClipStatusUpdate, db: Session = Depends(get_db)):
+def update_clip(
+    clip_id: int,
+    payload: ClipStatusUpdate,
+    request: Request,
+    user: User = Depends(require_roles("clipper")),
+    db: Session = Depends(get_db),
+):
     clip = db.get(Clip, clip_id)
     if not clip:
         raise HTTPException(404, "clip not found")
+    session = db.get(LiveSession, clip.session_id)
+    if not session:
+        raise HTTPException(404, "session not found")
+    ensure_merchant_access(user, session.merchant_id)
     if payload.status not in {"candidate", "approved", "rejected"}:
         raise HTTPException(400, "invalid status")
+    before = {"status": clip.status}
     clip.status = payload.status
+    record(
+        db,
+        user,
+        "UPDATE",
+        "clip",
+        clip.id,
+        before=before,
+        after={"status": clip.status},
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
     db.commit()
     db.refresh(clip)
     return clip_dict(clip)
+
+
+# ============================================================
+# /api/v1/live/*：新接口，旧 /api/live/* 保持不变
+# ============================================================
+
+
+@v1_router.post("/api/v1/live/sessions", summary="新建直播场次")
+def create_session_v1(
+    payload: LiveSessionCreate,
+    request: Request,
+    user: User = Depends(require_roles(*LIVE_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """登记一场直播，等待异步切片。
+
+    请求示例：{"merchant_id": 1, "title": "换季床品专场", "duration_min": 120,
+               "recording_url": "https://cdn.example.com/live/1.mp4", "store_id": 1}
+    """
+    session = create_live_session(
+        db,
+        merchant_id=payload.merchant_id,
+        title=payload.title,
+        started_at=payload.started_at,
+        duration_min=payload.duration_min,
+        recording_url=payload.recording_url,
+        store_id=payload.store_id,
+        user=user,
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
+    merchant = db.get(Merchant, session.merchant_id)
+    return {**session_dict(session), "merchant_name": merchant.name if merchant else ""}
+
+
+@v1_router.get("/api/v1/live/sessions", summary="直播场次列表")
+def list_sessions_v1(
+    merchant_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """按商家查询直播场次（倒序）；merchant_id 必填，禁止跨商家混用。
+
+    请求示例：GET /api/v1/live/sessions?merchant_id=1
+    """
+    ensure_merchant_access(user, merchant_id)
+    sessions = list_live_sessions(db, merchant_id=merchant_id)
+    merchant = db.get(Merchant, merchant_id)
+    merchant_name = merchant.name if merchant else ""
+    return [{**session_dict(row), "merchant_name": merchant_name} for row in sessions]
+
+
+@v1_router.post(
+    "/api/v1/live/sessions/{session_id}/process",
+    status_code=202,
+    summary="异步切片",
+)
+def process_session_v1(
+    session_id: int,
+    request: Request,
+    user: User = Depends(require_roles(*LIVE_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """投递切片任务，立即返回 202 + task_id。
+
+    请求示例：POST /api/v1/live/sessions/1/process
+    """
+    session = get_live_session(db, session_id=session_id, user=user)
+    task = enqueue(
+        db,
+        "live_process",
+        {"session_id": session.id},
+        session.merchant_id,
+        user,
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
+    return {
+        "task_id": task.id,
+        "task_status": task.status,
+        "session_id": session.id,
+    }
+
+
+@v1_router.get("/api/v1/live/sessions/{session_id}/clips", summary="直播切片列表")
+def list_clips_v1(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """按分数降序返回切片；分数相同按 ID 升序。
+
+    请求示例：GET /api/v1/live/sessions/1/clips
+    """
+    clips = list_session_clips(db, session_id=session_id, user=user)
+    return [clip_dict(clip) for clip in clips]
+
+
+@v1_router.patch("/api/v1/live/clips/{clip_id}", summary="人工复看切片")
+def review_clip_v1(
+    clip_id: int,
+    payload: ClipReviewRequest,
+    request: Request,
+    user: User = Depends(require_roles(*LIVE_ROLES, "host")),
+    db: Session = Depends(get_db),
+):
+    """采纳或拒绝切片；拒绝必须填写原因，原因落库到 reason 字段。
+
+    请求示例：{"status": "approved", "reason": "价格与卖点完整，可直接二创"}
+    请求示例：{"status": "rejected", "reason": "含口误，价格口播不完整"}
+    """
+    clip = review_clip(
+        db,
+        clip_id=clip_id,
+        status=payload.status,
+        reason=payload.reason,
+        user=user,
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
+    return clip_dict(clip)
+
+
+@v1_router.post("/api/v1/live/clips/{clip_id}/to-content", summary="切片转草稿内容")
+def clip_to_content_v1(
+    clip_id: int,
+    request: Request,
+    user: User = Depends(require_roles(*LIVE_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """把已采纳切片转为 Content(draft)；重复调用返回同一内容。
+
+    请求示例：POST /api/v1/live/clips/12/to-content
+    """
+    content, created = clip_to_content(
+        db,
+        clip_id=clip_id,
+        user=user,
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
+    return {
+        **content_dict(content),
+        "clip_id": clip_id,
+        "created": created,
+    }

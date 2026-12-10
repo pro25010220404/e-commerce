@@ -4,15 +4,16 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..core.security import get_current_user
 from ..db import get_db
-from ..models import Clip, Content, Insight, Merchant, MetricSnapshot
+from ..models import Clip, Content, Insight, Merchant, MetricSnapshot, User
 from ..serializers import content_dict, merchant_dict
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
 
 @router.get("/dashboard")
-def dashboard(db: Session = Depends(get_db)):
+def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     merchants = db.query(Merchant).all()
     contents = db.query(Content).all()
     clips = db.query(Clip).all()

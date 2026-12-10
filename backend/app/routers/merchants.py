@@ -1,10 +1,14 @@
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from ..core.audit import record
+from ..core.context import get_client_ip, get_request_id
+from ..core.permissions import ensure_merchant_access, require_roles
+from ..core.security import get_current_user
 from ..db import get_db
-from ..models import Content, Insight, Merchant, MetricSnapshot, Product
+from ..models import Content, Insight, Merchant, MetricSnapshot, Product, User
 from ..schemas import MerchantCreate
 from ..serializers import content_dict, insight_dict, merchant_dict, product_dict
 from ..services.ai import diagnose_merchant
@@ -13,7 +17,7 @@ router = APIRouter(prefix="/api/merchants", tags=["merchants"])
 
 
 @router.get("")
-def list_merchants(db: Session = Depends(get_db)):
+def list_merchants(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     merchants = db.query(Merchant).order_by(Merchant.id).all()
     result = []
     for m in merchants:
@@ -25,7 +29,12 @@ def list_merchants(db: Session = Depends(get_db)):
 
 
 @router.post("")
-def create_merchant(payload: MerchantCreate, db: Session = Depends(get_db)):
+def create_merchant(
+    payload: MerchantCreate,
+    request: Request,
+    user: User = Depends(require_roles("operator")),
+    db: Session = Depends(get_db),
+):
     merchant = Merchant(
         name=payload.name,
         category=payload.category,
@@ -40,13 +49,29 @@ def create_merchant(payload: MerchantCreate, db: Session = Depends(get_db)):
         status="pilot",
     )
     db.add(merchant)
+    db.flush()
+    record(
+        db,
+        user,
+        "CREATE",
+        "merchant",
+        merchant.id,
+        after=merchant_dict(merchant),
+        request_id=get_request_id(),
+        ip=get_client_ip(request),
+    )
     db.commit()
     db.refresh(merchant)
     return merchant_dict(merchant)
 
 
 @router.get("/{merchant_id}")
-def get_merchant(merchant_id: int, db: Session = Depends(get_db)):
+def get_merchant(
+    merchant_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ensure_merchant_access(user, merchant_id)
     merchant = db.get(Merchant, merchant_id)
     if not merchant:
         raise HTTPException(404, "merchant not found")
@@ -88,7 +113,12 @@ def get_merchant(merchant_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{merchant_id}/diagnose")
-def diagnose(merchant_id: int, db: Session = Depends(get_db)):
+def diagnose(
+    merchant_id: int,
+    user: User = Depends(require_roles("operator")),
+    db: Session = Depends(get_db),
+):
+    ensure_merchant_access(user, merchant_id)
     merchant = db.get(Merchant, merchant_id)
     if not merchant:
         raise HTTPException(404, "merchant not found")

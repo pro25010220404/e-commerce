@@ -43,7 +43,6 @@ def diagnose_merchant(merchant) -> dict[str, Any]:
 
 
 def analyze_reviews(merchant, product=None) -> list[dict[str, Any]]:
-    name = product.name if product else merchant.category
     points = split_points(product.selling_points) if product else ["纯棉手感", "活性印染", "尺寸齐全"]
     p1 = points[0] if points else "纯棉手感"
     p2 = points[1] if len(points) > 1 else "做工细节"
@@ -111,7 +110,6 @@ def generate_scripts(merchant, product, objective: str, tone: str, duration: int
     points = split_points(product.selling_points) if product else ["纯棉手感", "活性印染"]
     p1 = points[0] if points else "纯棉手感"
     p2 = points[1] if len(points) > 1 else "做工细节"
-    product_name = product.name if product else merchant.category
     price = int(product.price) if product else 299
     variants = [
         {
