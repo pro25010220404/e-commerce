@@ -67,22 +67,22 @@ const weeklyOption = computed(() => {
     grid: { left: 38, right: 16, top: 18, bottom: 26 },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#111',
-      borderColor: '#111',
-      textStyle: { color: '#fcfbf7', fontSize: 11 },
+      backgroundColor: '#0f1115',
+      borderColor: '#0f1115',
+      textStyle: { color: '#ffffff', fontSize: 11 },
     },
     xAxis: {
       type: 'category',
       data: rows.map((r) => r.date),
-      axisLine: { lineStyle: { color: '#111' } },
+      axisLine: { lineStyle: { color: '#e6e6e1' } },
       axisTick: { show: false },
-      axisLabel: { color: '#746f65', fontSize: 9, fontFamily: 'monospace' },
+      axisLabel: { color: '#9a9ea6', fontSize: 9, fontFamily: 'monospace' },
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: '#d5d0c4', type: 'dashed' } },
+      splitLine: { lineStyle: { color: '#efefe9', type: 'dashed' } },
       axisLabel: {
-        color: '#746f65',
+        color: '#9a9ea6',
         fontSize: 9,
         fontFamily: 'monospace',
         formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}w` : `${v}`),
@@ -93,7 +93,7 @@ const weeklyOption = computed(() => {
         name: 'GMV',
         type: 'bar',
         data: rows.map((r) => Math.round(r.gmv)),
-        itemStyle: { color: '#d71931' },
+        itemStyle: { color: '#1f4bff' },
         barWidth: '46%',
       },
     ],
@@ -142,9 +142,13 @@ function toWorkbench() {
         <div class="col-4">
           <div class="card dark">
             <div class="card-kicker">Overall Score</div>
-            <div class="stat-value" style="font-size:72px">{{ merchant.score }}</div>
-            <div class="small" style="color:rgba(252,251,247,.62);margin-top:6px">五维加权 / 100</div>
-            <div class="divider" style="background:rgba(252,251,247,.22)" />
+            <div class="score-ring" :style="{ '--v': merchant.score }">
+              <div class="score-ring-label">
+                <strong>{{ merchant.score }}</strong>
+                <small>五维加权 / 100</small>
+              </div>
+            </div>
+            <div class="divider" style="background:rgba(255,255,255,.2)" />
             <div class="spread small" style="color:rgba(252,251,247,.72)">
               <span>月 GMV</span><span class="mono">{{ formatMoney(merchant.gmv_month) }}</span>
             </div>
@@ -171,24 +175,24 @@ function toWorkbench() {
                 <span class="small">{{ row.label }}</span>
                 <span class="mono small">{{ row.value }}</span>
               </div>
-              <div class="bar"><span :style="{ width: `${row.value}%`, background: row.value < 70 ? '#d71920' : '#111' }" /></div>
+              <div class="bar"><span :style="{ width: `${row.value}%`, background: row.value < 70 ? '#dc2626' : '#1f4bff' }" /></div>
             </div>
           </div>
         </div>
       </div>
 
-      <div v-if="diagnosis" class="card dark" style="margin-top:20px">
+      <div v-if="diagnosis" class="card" style="margin-top:18px">
         <div class="card-head">
           <div>
             <div class="card-kicker">AI Diagnosis / {{ diagnosis.model }}</div>
             <h3 class="card-title">诊断建议 · 综合 {{ diagnosis.overall }} 分</h3>
           </div>
-          <span class="tag" style="border-color:#fcfbf7;color:#fcfbf7">需人工确认</span>
+          <span class="tag tag-soft">需人工确认</span>
         </div>
         <div class="grid">
           <div v-for="(item, i) in diagnosis.recommendations" :key="i" class="col-4">
             <div class="tag tag-red" style="margin-bottom:8px">{{ item.priority }}</div>
-            <div class="small" style="color:rgba(252,251,247,.82);line-height:1.7">{{ item.text }}</div>
+            <div class="small muted" style="line-height:1.7">{{ item.text }}</div>
           </div>
         </div>
       </div>

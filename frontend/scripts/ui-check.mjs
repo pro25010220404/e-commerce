@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 
-const base = 'http://127.0.0.1:5173'
+const base = process.env.BASE_URL || 'http://127.0.0.1:5173'
 const errors = []
 
 const browser = await chromium.launch()
@@ -37,7 +37,9 @@ await page.screenshot({ path: '../docs/ui-insights.png', fullPage: false })
 
 await page.goto(`${base}/live-console`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(700)
-console.log('live console:', await page.locator('.live-title h1').innerText())
+console.log('live console:', await page.locator('.prompter-title h1').innerText())
+await page.waitForSelector('.script-card')
+console.log('current segment:', await page.locator('.script-card h2').innerText())
 await page.screenshot({ path: '../docs/ui-live-console.png', fullPage: false })
 
 await page.goto(`${base}/live`, { waitUntil: 'networkidle' })

@@ -58,33 +58,30 @@ const maxMerchantGmv = computed(() => Math.max(1, ...(report.value?.by_merchant 
     <div v-else-if="error" class="empty">{{ error }}</div>
 
     <template v-else-if="report">
-      <div class="grid">
-        <div class="col-3">
-          <div class="card dark">
-            <div class="stat-label" style="color:rgba(252,251,247,.6)">Play Volume</div>
-            <div class="stat-value">{{ formatNumber(report.metrics.plays) }}</div>
-            <div class="stat-note" style="color:rgba(252,251,247,.6);border-color:rgba(252,251,247,.22)">近 7 天</div>
+      <div class="focus-band">
+        <div class="focus-main">
+          <div>
+            <div class="focus-kicker">核心结果 / 本周 GMV</div>
+            <div class="focus-value">{{ formatMoney(report.metrics.gmv) }}</div>
+            <div class="focus-sub">含退货前口径 · {{ report.period.start }} — {{ report.period.end }}</div>
           </div>
+          <span class="focus-sub">下周动作见下方 AI 总结</span>
         </div>
-        <div class="col-3">
-          <div class="card red">
-            <div class="stat-label" style="color:rgba(255,255,255,.7)">GMV</div>
-            <div class="stat-value">{{ formatMoney(report.metrics.gmv) }}</div>
-            <div class="stat-note" style="color:rgba(255,255,255,.75);border-color:rgba(255,255,255,.35)">含退货前口径</div>
+        <div class="focus-metrics">
+          <div class="focus-metric">
+            <span>播放量</span>
+            <strong>{{ formatNumber(report.metrics.plays) }}</strong>
+            <small>近 7 天</small>
           </div>
-        </div>
-        <div class="col-3">
-          <div class="card">
-            <div class="stat-label">Orders</div>
-            <div class="stat-value">{{ report.metrics.orders }}<span class="stat-unit">单</span></div>
-            <div class="stat-note">有效成交</div>
+          <div class="focus-metric">
+            <span>有效成交</span>
+            <strong>{{ report.metrics.orders }}<em>单</em></strong>
+            <small>不含退款</small>
           </div>
-        </div>
-        <div class="col-3">
-          <div class="card">
-            <div class="stat-label">Net Followers</div>
-            <div class="stat-value">+{{ formatNumber(report.metrics.followers) }}</div>
-            <div class="stat-note">净增粉丝</div>
+          <div class="focus-metric">
+            <span>净增粉丝</span>
+            <strong>+{{ formatNumber(report.metrics.followers) }}</strong>
+            <small>内容带来的自然增长</small>
           </div>
         </div>
       </div>
@@ -109,27 +106,27 @@ const maxMerchantGmv = computed(() => Math.max(1, ...(report.value?.by_merchant 
                 <span class="small">{{ m.name }}</span>
                 <span class="mono small">{{ formatMoney(m.gmv) }}</span>
               </div>
-              <div class="bar"><span :style="{ width: `${(m.gmv / maxMerchantGmv) * 100}%`, background: '#d71920' }" /></div>
+              <div class="bar"><span :style="{ width: `${(m.gmv / maxMerchantGmv) * 100}%`, background: '#1f4bff' }" /></div>
               <div class="tiny muted" style="margin-top:4px">播放 {{ formatNumber(m.plays) }} · 成交 {{ m.orders }} 单</div>
             </div>
           </div>
         </div>
 
         <div class="col-5">
-          <div class="card dark" style="height:100%">
+          <div class="card" style="height:100%">
             <div class="card-head">
               <div>
                 <div class="card-kicker">AI Summary / 需人工确认</div>
                 <h3 class="card-title">本周总结</h3>
               </div>
-              <span class="tag" style="border-color:#fcfbf7;color:#fcfbf7">AI</span>
+              <span class="tag tag-red">AI</span>
             </div>
-            <p class="small" style="color:rgba(252,251,247,.8);line-height:1.8">{{ report.summary }}</p>
-            <div class="divider" style="background:rgba(252,251,247,.22)" />
+            <p class="small muted" style="line-height:1.8">{{ report.summary }}</p>
+            <div class="divider" />
             <div class="card-kicker" style="margin-bottom:8px">Next Actions</div>
             <div v-for="(action, i) in report.next_actions" :key="i" class="row" style="align-items:flex-start;gap:8px;margin-bottom:8px">
-              <span class="mono tiny" style="color:#d71920">{{ String(i + 1).padStart(2, '0') }}</span>
-              <span class="small" style="color:rgba(252,251,247,.75);line-height:1.6">{{ action }}</span>
+              <span class="mono tiny red">{{ String(i + 1).padStart(2, '0') }}</span>
+              <span class="small muted" style="line-height:1.6">{{ action }}</span>
             </div>
           </div>
         </div>

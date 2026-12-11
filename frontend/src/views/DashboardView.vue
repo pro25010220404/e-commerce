@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { api, formatMoney, formatNumber, statusLabel } from '../api'
 import type { DashboardData } from '../types'
 import PageHeader from '../components/PageHeader.vue'
-import StatCard from '../components/StatCard.vue'
 import EChart from '../components/EChart.vue'
 
 const data = ref<DashboardData | null>(null)
@@ -34,31 +33,29 @@ const weeklyOption = computed(() => {
       right: 0,
       itemWidth: 8,
       itemHeight: 8,
-      textStyle: { color: '#746f65', fontSize: 9, fontFamily: 'monospace' },
+      textStyle: { color: '#9a9ea6', fontSize: 9, fontFamily: 'monospace' },
       data: ['GMV', '播放'],
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#111111',
-      borderColor: '#111111',
-      textStyle: { color: '#fcfbf7', fontSize: 11 },
-      axisPointer: { type: 'line', lineStyle: { color: '#d71920', width: 1 } },
+      backgroundColor: '#0f1115',
+      borderColor: '#0f1115',
+      textStyle: { color: '#ffffff', fontSize: 11 },
+      axisPointer: { type: 'line', lineStyle: { color: '#1f4bff', width: 2 } },
     },
     xAxis: {
       type: 'category',
       data: rows.map((r) => r.date),
-      axisLine: { lineStyle: { color: '#111111' } },
+      axisLine: { lineStyle: { color: '#e6e6e1' } },
       axisTick: { show: false },
-      axisLabel: { color: '#746f65', fontSize: 9, fontFamily: 'monospace' },
+      axisLabel: { color: '#9a9ea6', fontSize: 9, fontFamily: 'monospace' },
     },
     yAxis: [
       {
         type: 'value',
-        name: 'GMV',
-        nameTextStyle: { color: '#746f65', fontSize: 9, fontFamily: 'monospace' },
-        splitLine: { lineStyle: { color: '#d5d0c4', type: 'dashed' } },
+        splitLine: { lineStyle: { color: '#efefe9', type: 'dashed' } },
         axisLabel: {
-          color: '#746f65',
+          color: '#9a9ea6',
           fontSize: 9,
           fontFamily: 'monospace',
           formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(1)}w` : `${v}`),
@@ -66,11 +63,9 @@ const weeklyOption = computed(() => {
       },
       {
         type: 'value',
-        name: '播放',
-        nameTextStyle: { color: '#746f65', fontSize: 9, fontFamily: 'monospace' },
         splitLine: { show: false },
         axisLabel: {
-          color: '#746f65',
+          color: '#9a9ea6',
           fontSize: 9,
           fontFamily: 'monospace',
           formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}w` : `${v}`),
@@ -82,7 +77,7 @@ const weeklyOption = computed(() => {
         name: 'GMV',
         type: 'bar',
         data: rows.map((r) => Math.round(r.gmv)),
-        itemStyle: { color: '#d71920' },
+        itemStyle: { color: '#1f4bff' },
         barWidth: '44%',
       },
       {
@@ -92,14 +87,22 @@ const weeklyOption = computed(() => {
         data: rows.map((r) => r.plays),
         symbol: 'rect',
         symbolSize: 5,
-        lineStyle: { color: '#111111', width: 1.5 },
-        itemStyle: { color: '#111111' },
+        lineStyle: { color: '#0f1115', width: 1.5 },
+        itemStyle: { color: '#0f1115' },
       },
     ],
   }
 })
 
 const pipelineMax = computed(() => Math.max(1, ...(data.value?.pipeline || []).map((p) => p.count)))
+
+const primaryKpi = computed(
+  () => data.value?.kpis.find((k) => /GMV/i.test(k.label)) ?? data.value?.kpis[0],
+)
+
+const secondaryKpis = computed(
+  () => (data.value?.kpis || []).filter((k) => k !== primaryKpi.value),
+)
 
 function dateLabel(value: string) {
   return value ? value.slice(5, 10).replace('-', '.') : '—'
@@ -116,7 +119,6 @@ function dateLabel(value: string) {
     >
       <template #actions>
         <button class="btn btn-sm" @click="load">刷新数据</button>
-        <router-link class="btn btn-sm btn-dark" to="/workbench">进入工作台 →</router-link>
       </template>
     </PageHeader>
 
@@ -124,15 +126,23 @@ function dateLabel(value: string) {
     <div v-else-if="error" class="empty">{{ error }}</div>
 
     <template v-else-if="data">
-      <div class="grid">
-        <div v-for="(kpi, i) in data.kpis" :key="kpi.label" class="col-2">
-          <StatCard
-            :label="kpi.label"
-            :value="kpi.value"
-            :unit="kpi.unit"
-            :note="kpi.note"
-            :tone="i === 0 ? 'dark' : i === 3 ? 'red' : 'light'"
-          />
+      <div v-if="primaryKpi" class="focus-band">
+        <div class="focus-main">
+          <div>
+            <div class="focus-kicker">核心结果 / {{ primaryKpi.label }}</div>
+            <div class="focus-value">
+              {{ primaryKpi.value }}<span v-if="primaryKpi.unit">{{ primaryKpi.unit }}</span>
+            </div>
+            <div class="focus-sub">{{ primaryKpi.note }}</div>
+          </div>
+          <router-link class="focus-link" to="/workbench">去工作台生成内容 →</router-link>
+        </div>
+        <div class="focus-metrics">
+          <div v-for="kpi in secondaryKpis" :key="kpi.label" class="focus-metric">
+            <span>{{ kpi.label }}</span>
+            <strong>{{ kpi.value }}<em v-if="kpi.unit">{{ kpi.unit }}</em></strong>
+            <small>{{ kpi.note }}</small>
+          </div>
         </div>
       </div>
 
@@ -156,29 +166,29 @@ function dateLabel(value: string) {
         </div>
 
         <div class="col-4">
-          <div class="card dark">
+          <div class="card">
             <div class="card-head">
               <div>
                 <div class="card-kicker">Content Pipeline</div>
                 <h3 class="card-title">内容流水线</h3>
               </div>
-              <div class="tag" style="border-color:#fcfbf7;color:#fcfbf7">LIVE</div>
+              <div class="tag tag-red">LIVE</div>
             </div>
             <div v-for="item in data.pipeline" :key="item.status" style="margin-bottom:14px">
               <div class="spread" style="margin-bottom:5px">
                 <span class="small">{{ item.label }}</span>
                 <span class="mono small">{{ item.count }}</span>
               </div>
-              <div class="bar" style="border-color:rgba(252,251,247,.35);background:rgba(252,251,247,.12)">
-                <span :style="{ width: `${(item.count / pipelineMax) * 100}%`, background: item.status === 'published' ? '#d71920' : '#fcfbf7' }" />
+              <div class="bar">
+                <span :style="{ width: `${(item.count / pipelineMax) * 100}%`, background: item.status === 'review' ? 'var(--accent)' : 'var(--ink)' }" />
               </div>
             </div>
-            <div class="divider" style="background:rgba(252,251,247,.22)" />
-            <div class="spread small" style="color:rgba(252,251,247,.62)">
+            <div class="divider" />
+            <div class="spread small muted">
               <span>洞察条目</span>
               <span class="mono">{{ data.meta.insight_count }}</span>
             </div>
-            <div class="spread small" style="color:rgba(252,251,247,.62);margin-top:8px">
+            <div class="spread small muted" style="margin-top:8px">
               <span>当前模型</span>
               <span class="mono">{{ data.meta.model }}</span>
             </div>

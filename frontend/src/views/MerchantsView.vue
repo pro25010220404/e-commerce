@@ -85,38 +85,34 @@ function open(row: Merchant) {
       description="不是签得越多越赚。先看诊断分、货盘和配合度，再决定是否接入。单商家收入占比控制在 30% 以内。"
     >
       <template #actions>
-        <button class="btn btn-sm" @click="showForm = !showForm">{{ showForm ? '收起' : '新增商家' }}</button>
-        <button class="btn btn-sm btn-dark" @click="load">刷新</button>
+        <button class="btn btn-sm" @click="load">刷新</button>
       </template>
     </PageHeader>
 
-    <div class="grid" style="margin-bottom:20px">
-      <div class="col-3">
-        <div class="card">
-          <div class="stat-label">In Operation</div>
-          <div class="stat-value">{{ merchants.length }}<span class="stat-unit">家</span></div>
-          <div class="stat-note">当前试点与在营商家</div>
+    <div class="focus-band">
+      <div class="focus-main">
+        <div>
+          <div class="focus-kicker">核心结果 / 月 GMV</div>
+          <div class="focus-value">{{ (totalGmv / 10000).toFixed(1) }}<span>万</span></div>
+          <div class="focus-sub">商家后台口径，待替换真实数据</div>
         </div>
+        <button class="focus-link" @click="showForm = !showForm">{{ showForm ? '收起表单' : '接入新商家 →' }}</button>
       </div>
-      <div class="col-3">
-        <div class="card">
-          <div class="stat-label">Monthly GMV</div>
-          <div class="stat-value">{{ (totalGmv / 10000).toFixed(1) }}<span class="stat-unit">万</span></div>
-          <div class="stat-note">商家后台口径，待替换真实数据</div>
+      <div class="focus-metrics">
+        <div class="focus-metric">
+          <span>在营商家</span>
+          <strong>{{ merchants.length }}<em>家</em></strong>
+          <small>当前试点与在营</small>
         </div>
-      </div>
-      <div class="col-3">
-        <div class="card">
-          <div class="stat-label">Avg. Score</div>
-          <div class="stat-value">{{ avgScore }}<span class="stat-unit">分</span></div>
-          <div class="stat-note">五维加权诊断</div>
+        <div class="focus-metric">
+          <span>平均诊断分</span>
+          <strong>{{ avgScore }}<em>分</em></strong>
+          <small>五维加权诊断</small>
         </div>
-      </div>
-      <div class="col-3">
-        <div class="card red">
-          <div class="stat-label" style="color:rgba(255,255,255,.7)">Concentration</div>
-          <div class="stat-value">≤30<span class="stat-unit" style="color:rgba(255,255,255,.7)">%</span></div>
-          <div class="stat-note" style="color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.35)">单商家收入上限</div>
+        <div class="focus-metric">
+          <span>单商家集中度</span>
+          <strong>≤30<em>%</em></strong>
+          <small>收入上限，防止过度依赖</small>
         </div>
       </div>
     </div>
