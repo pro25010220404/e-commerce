@@ -20,36 +20,47 @@ die()  { printf '\033[1;31m[deploy]\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ---------- 1. Docker ----------
 install_docker() {
-  if command -v docker >/dev/null 2>&1; then
+  # 注意：Alibaba Cloud Linux 可能用 podman 冒充 docker，输出不含 "Docker version"
+  if command -v docker >/dev/null 2>&1 && docker --version 2>/dev/null | head -1 | grep -qi '^docker version'; then
     log "已安装 Docker：$(docker --version)"
     systemctl enable --now docker >/dev/null 2>&1 || true
     return
   fi
 
-  log "安装 Docker..."
+  log "安装 Docker CE..."
+  # 移除 podman 的 docker 兼容别名，否则会和 docker-ce 的 /usr/bin/docker 冲突
+  dnf remove -y podman-docker >/dev/null 2>&1 || yum remove -y podman-docker >/dev/null 2>&1 || true
+
   if command -v dnf >/dev/null 2>&1; then
-    dnf install -y docker >/dev/null 2>&1 || true
-    if ! command -v docker >/dev/null 2>&1; then
-      dnf install -y dnf-plugins-core >/dev/null 2>&1 || true
-      dnf config-manager --add-repo https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo >/dev/null 2>&1 || true
-      dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin || true
+    dnf install -y dnf-plugins-core >/dev/null 2>&1 || true
+    if ! dnf config-manager --add-repo https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo >/dev/null 2>&1; then
+      # dnf5 的语法
+      dnf config-manager addrepo --from-repofile=https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo >/dev/null 2>&1 || true
     fi
   elif command -v yum >/dev/null 2>&1; then
-    yum install -y docker >/dev/null 2>&1 || true
-    if ! command -v docker >/dev/null 2>&1; then
-      yum install -y yum-utils >/dev/null 2>&1 || true
-      yum-config-manager --add-repo https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo >/dev/null 2>&1 || true
-      yum install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin || true
-    fi
+    yum install -y yum-utils >/dev/null 2>&1 || true
+    yum-config-manager --add-repo https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo >/dev/null 2>&1 || true
   fi
 
+  # Alibaba Cloud Linux 的 VERSION_ID(3/4) 不能直接当 CentOS 仓库版本：3→el8，4→el9
+  if [ -f /etc/yum.repos.d/docker-ce.repo ] && [ -f /etc/os-release ]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    local el=8
+    [ "${VERSION_ID%%.*}" = "4" ] && el=9
+    sed -i "s/\$releasever/${el}/g" /etc/yum.repos.d/docker-ce.repo || true
+  fi
+
+  dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null 2>&1 || true
+
   # 包管理器装不上时，回退到官方脚本（阿里云镜像）
-  if ! command -v docker >/dev/null 2>&1; then
+  if ! command -v docker >/dev/null 2>&1 || ! docker --version 2>/dev/null | head -1 | grep -qi '^docker version'; then
     log "使用官方脚本安装 Docker（阿里云镜像）..."
     curl -fsSL https://get.docker.com | bash -s -- --mirror Aliyun || true
   fi
 
-  command -v docker >/dev/null 2>&1 || die "Docker 安装失败，请检查网络，或改用宝塔面板『Docker』模块安装"
+  command -v docker >/dev/null 2>&1 && docker --version 2>/dev/null | head -1 | grep -qi '^docker version' \
+    || die "Docker 安装失败，请检查网络，或改用宝塔面板『Docker』模块安装"
   systemctl enable --now docker
 }
 
