@@ -11,6 +11,8 @@ APP_DIR="${APP_DIR:-/opt/yanxuan}"
 REPO_URL="${REPO_URL:-https://github.com/pro25010220404/e-commerce.git}"
 BRANCH="${BRANCH:-main}"
 API_PORT="${API_PORT:-8000}"
+# 传给 docker compose 做端口插值
+export API_PORT
 
 log()  { printf '\033[1;32m[deploy]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[deploy]\033[0m %s\n' "$*"; }

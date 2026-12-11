@@ -39,7 +39,8 @@ services:
         python -c "from app.db import SessionLocal; from app.seed import seed; db = SessionLocal(); seed(db); db.close()"
         exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     ports:
-      - "8000:8000"
+      # 宿主机端口可用 API_PORT 覆盖（服务器已有服务占用 8000 时改这里）
+      - "${API_PORT:-8000}:8000"
     volumes:
       - uploads:/app/data/uploads
     depends_on:
