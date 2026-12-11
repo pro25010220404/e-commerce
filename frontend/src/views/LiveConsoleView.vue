@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, formatMoney } from '../api'
+import { api } from '../api'
 import type { LiveSession, Product } from '../types'
 
 interface TimelineSegment {
@@ -32,7 +32,6 @@ const data = ref<ConsoleData | null>(null)
 const loading = ref(true)
 const error = ref('')
 const elapsed = ref(0)
-const online = ref(0)
 let timer: number | undefined
 
 function formatClock(seconds: number) {
@@ -63,13 +62,9 @@ async function load() {
     }
     data.value = await api.get<ConsoleData>(`/live/sessions/${sessions[0].id}/console`)
     elapsed.value = data.value.metrics.elapsed_s
-    online.value = data.value.metrics.online
     if (timer) window.clearInterval(timer)
     timer = window.setInterval(() => {
       elapsed.value += 1
-      if (elapsed.value % 3 === 0) {
-        online.value = Math.max(0, online.value + Math.floor(Math.random() * 9) - 4)
-      }
     }, 1000)
   } catch (e: any) {
     error.value = e.message || '加载失败'
@@ -93,6 +88,7 @@ const currentIndex = computed(() => {
 })
 
 const currentSegment = computed(() => timeline.value[currentIndex.value] || null)
+const nextSegment = computed(() => timeline.value[currentIndex.value + 1] || null)
 
 const remaining = computed(() => {
   const seg = currentSegment.value
@@ -105,82 +101,73 @@ const segmentProgress = computed(() => {
   if (!seg) return 0
   return Math.min(100, Math.max(0, ((elapsed.value - seg.start_s) / (seg.end_s - seg.start_s)) * 100))
 })
-
-const headline = computed(() => {
-  if (!data.value) return []
-  return [
-    { label: '在线人数', value: online.value.toLocaleString('zh-CN'), unit: '人' },
-    { label: '直播 GMV', value: formatMoney(data.value.metrics.gmv), unit: '' },
-    { label: '成交订单', value: data.value.metrics.orders.toString(), unit: '单' },
-  ]
-})
 </script>
 
 <template>
-  <div class="console-page">
-    <div v-if="loading" class="console-loading">CONNECTING TO LIVE ROOM…</div>
-    <div v-else-if="error" class="console-empty">{{ error }}</div>
+  <div class="prompter-page">
+    <div v-if="loading" class="prompter-loading">CONNECTING TO LIVE ROOM…</div>
+    <div v-else-if="error" class="prompter-empty">{{ error }}</div>
 
     <template v-else-if="data">
-      <header class="live-hero">
-        <div class="hero-top">
-          <span class="live-badge"><i class="live-dot" />LIVE</span>
-          <div class="hero-title">
-            <div class="hero-kicker">{{ data.session.merchant_name }} / 直播中控</div>
-            <h1>{{ data.session.title }}</h1>
-          </div>
-          <div class="hero-clock">
-            <span>已播</span>
-            <strong>{{ formatClock(elapsed) }}</strong>
-          </div>
-          <div class="hero-actions">
-            <button class="hero-btn">切下一件 →</button>
-            <button class="hero-btn ghost">结束直播</button>
-          </div>
-        </div>
+      <div class="on-air-line" />
 
-        <div class="hero-metrics">
-          <div v-for="k in headline" :key="k.label">
-            <span>{{ k.label }}</span>
-            <strong>{{ k.value }}<em v-if="k.unit">{{ k.unit }}</em></strong>
-          </div>
-          <p class="hero-hint">先看话术，再看系统提醒。</p>
+      <header class="prompter-bar">
+        <span class="live-badge"><i class="live-dot" />LIVE</span>
+        <div class="prompter-title">
+          <div class="kicker">{{ data.session.merchant_name }} / 直播提词器</div>
+          <h1>{{ data.session.title }}</h1>
+        </div>
+        <div class="prompter-clock">
+          <span>已播</span>
+          <strong>{{ formatClock(elapsed) }}</strong>
+        </div>
+        <div class="prompter-actions">
+          <button class="ghost-btn">切下一件 →</button>
+          <button class="end-btn">结束直播</button>
         </div>
       </header>
 
-      <div v-if="data.alerts.length" class="alert-strip">
-        <div class="alert-head">系统提醒 · {{ data.alerts.length }}</div>
-        <div class="alert-list">
+      <div v-if="data.alerts.length" class="alert-band">
+        <div class="alert-title">系统提醒</div>
+        <div class="alert-items">
           <div v-for="alert in data.alerts" :key="alert.text" class="alert-item" :class="alert.level">
-            <span class="alert-time">{{ alert.time }}</span>
+            <span class="alert-dot" />
             <span class="alert-text">{{ alert.text }}</span>
+            <span class="alert-time">{{ alert.time }}</span>
           </div>
         </div>
       </div>
 
-      <div class="console-grid">
-        <div class="console-main">
-          <section v-if="currentSegment" class="panel now-panel">
-            <div class="now-head">
-              <span class="panel-kicker">现在该说什么</span>
-              <span class="now-time">
-                {{ segmentClock(currentSegment.start_s) }}–{{ segmentClock(currentSegment.end_s) }} · 本段剩 {{ remaining }}
+      <main class="prompter-grid">
+        <section class="script-column">
+          <article v-if="currentSegment" class="script-card">
+            <div class="script-head">
+              <span class="kicker accent">现在该说什么</span>
+              <span class="script-time">
+                {{ segmentClock(currentSegment.start_s) }}–{{ segmentClock(currentSegment.end_s) }} · 本段还剩 {{ remaining }}
               </span>
             </div>
             <h2>{{ currentSegment.label }}</h2>
-            <p class="now-script">{{ currentSegment.script }}</p>
-            <div class="now-goal"><span>本段目标</span>{{ currentSegment.goal }}</div>
-            <div class="seg-bar"><span :style="{ width: `${segmentProgress}%` }" /></div>
-          </section>
+            <p class="script-text">{{ currentSegment.script }}</p>
+            <div class="script-goal"><span>本段目标</span>{{ currentSegment.goal }}</div>
+            <div class="progress"><span :style="{ width: `${segmentProgress}%` }" /></div>
+          </article>
 
-          <section v-if="data.current_product" class="panel product-panel">
-            <div class="panel-head">
-              <div>
-                <span class="panel-kicker">当前商品 · 卖点</span>
-                <h2>{{ data.current_product.name }}</h2>
-              </div>
-              <div class="product-price">¥{{ data.current_product.price }}</div>
+          <article v-if="nextSegment" class="next-card">
+            <div class="script-head">
+              <span class="kicker">下一段</span>
+              <span class="script-time">{{ segmentClock(nextSegment.start_s) }}–{{ segmentClock(nextSegment.end_s) }}</span>
             </div>
+            <h3>{{ nextSegment.label }}</h3>
+            <p class="next-text">{{ nextSegment.script }}</p>
+          </article>
+        </section>
+
+        <aside class="product-column">
+          <article v-if="data.current_product" class="product-card">
+            <span class="kicker">当前商品 · 卖点</span>
+            <h2>{{ data.current_product.name }}</h2>
+            <div class="price">¥{{ data.current_product.price }}</div>
             <div class="product-meta">
               <span>库存 {{ data.current_product.stock }}</span>
               <span>已售 {{ data.current_product.sold }}</span>
@@ -192,51 +179,29 @@ const headline = computed(() => {
                 {{ point }}
               </li>
             </ul>
-            <div class="next-row">
-              <span class="panel-kicker">下一件</span>
+          </article>
+
+          <article class="next-products">
+            <span class="kicker">接着讲</span>
+            <div class="next-list">
               <span v-for="p in data.next_products" :key="p.id" class="next-chip">{{ p.name }}</span>
             </div>
-          </section>
-        </div>
-
-        <aside class="console-side">
-          <section class="panel timeline-panel">
-            <div class="panel-head">
-              <div>
-                <span class="panel-kicker">话术时间轴</span>
-                <h2>按时间走</h2>
-              </div>
-              <span class="timeline-count">{{ timeline.length }} 段</span>
-            </div>
-            <ol class="timeline">
-              <li
-                v-for="(seg, i) in timeline"
-                :key="seg.start_s"
-                :class="{ current: i === currentIndex, past: i < currentIndex }"
-              >
-                <div class="tl-time">{{ segmentClock(seg.start_s) }}<br />{{ segmentClock(seg.end_s) }}</div>
-                <div class="tl-body">
-                  <strong>{{ seg.label }}</strong>
-                  <p>{{ seg.script }}</p>
-                </div>
-              </li>
-            </ol>
-          </section>
+          </article>
         </aside>
-      </div>
+      </main>
     </template>
   </div>
 </template>
 
 <style scoped>
-.console-page {
+.prompter-page {
   --accent: #e4572e;
   --accent-dark: #b83f1c;
-  --accent-soft: #fff1eb;
+  --accent-soft: #fff4ef;
   --ink: #141414;
   --muted: #6b6b6b;
-  --line: #e5e1d8;
-  --canvas: #f6f4ef;
+  --line: #e7e2d8;
+  --canvas: #f4f1ea;
   --surface: #ffffff;
   margin: -32px -36px -72px;
   padding: 0 0 64px;
@@ -245,8 +210,8 @@ const headline = computed(() => {
   color: var(--ink);
 }
 
-.console-loading,
-.console-empty {
+.prompter-loading,
+.prompter-empty {
   padding: 80px 0;
   text-align: center;
   font-family: var(--mono);
@@ -256,27 +221,28 @@ const headline = computed(() => {
   color: var(--muted);
 }
 
-/* ---------- Hero ---------- */
-
-.live-hero {
+.on-air-line {
+  height: 6px;
   background: var(--accent);
-  color: #fff;
-  padding: 26px 36px 0;
-  border-bottom: 3px solid var(--accent-dark);
 }
 
-.hero-top {
+/* ---------- Top bar ---------- */
+
+.prompter-bar {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   flex-wrap: wrap;
+  padding: 18px 36px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 
 .live-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #141414;
+  background: var(--accent);
   color: #fff;
   padding: 8px 12px;
   font-family: var(--mono);
@@ -288,7 +254,7 @@ const headline = computed(() => {
 .live-dot {
   width: 8px;
   height: 8px;
-  background: var(--accent);
+  background: #fff;
   animation: pulse 1.2s steps(2, start) infinite;
 }
 
@@ -296,157 +262,113 @@ const headline = computed(() => {
   50% { opacity: 0.2; }
 }
 
-.hero-title {
+.prompter-title {
   flex: 1;
   min-width: 0;
 }
 
-.hero-kicker {
+.kicker {
+  display: inline-block;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--muted);
 }
 
-.hero-title h1 {
-  margin: 4px 0 0;
-  font-size: 30px;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+.kicker.accent {
+  color: var(--accent-dark);
+}
+
+.prompter-title h1 {
+  margin: 3px 0 0;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.hero-clock {
+.prompter-clock {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding-left: 20px;
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  gap: 2px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
 }
 
-.hero-clock span {
+.prompter-clock span {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
 }
 
-.hero-clock strong {
+.prompter-clock strong {
   font-family: var(--mono);
-  font-size: 24px;
+  font-size: 22px;
   letter-spacing: 0.02em;
   font-weight: 600;
 }
 
-.hero-actions {
+.prompter-actions {
   display: flex;
   gap: 8px;
 }
 
-.hero-btn {
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  background: transparent;
-  color: #fff;
+.ghost-btn,
+.end-btn {
   padding: 9px 14px;
   border-radius: 8px;
-  font-size: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
   font-weight: 600;
-  transition: background 120ms ease;
 }
 
-.hero-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+.ghost-btn:hover {
+  border-color: var(--line);
+  background: #f7f5f0;
 }
 
-.hero-btn.ghost {
-  border-color: rgba(255, 255, 255, 0.28);
-  color: rgba(255, 255, 255, 0.78);
+.end-btn {
+  border-color: #f0c4bb;
+  color: var(--accent-dark);
 }
 
-.hero-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(190px, 0.9fr);
-  gap: 0;
-  margin-top: 22px;
-  padding: 20px 0 22px;
-  border-top: 1px solid rgba(255, 255, 255, 0.28);
+.end-btn:hover {
+  background: var(--accent-soft);
 }
 
-.hero-metrics > div {
-  padding-right: 24px;
-  margin-right: 24px;
-  border-right: 1px solid rgba(255, 255, 255, 0.25);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+/* ---------- Alerts ---------- */
 
-.hero-metrics > div:nth-child(3) {
-  border-right: 0;
-}
-
-.hero-metrics span {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.hero-metrics strong {
-  font-size: 38px;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-weight: 700;
-}
-
-.hero-metrics em {
-  font-style: normal;
-  font-size: 14px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
-  margin-left: 5px;
-}
-
-.hero-hint {
-  display: flex;
-  align-items: flex-end;
-  margin: 0;
-  padding-bottom: 4px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-/* ---------- Alert strip ---------- */
-
-.alert-strip {
+.alert-band {
   display: flex;
   gap: 22px;
   align-items: flex-start;
   flex-wrap: wrap;
-  padding: 16px 36px;
-  background: #fff7f3;
+  padding: 15px 36px;
+  background: #fff7f2;
   border-bottom: 1px solid #f0cfc2;
 }
 
-.alert-head {
+.alert-title {
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-dark);
-  padding-top: 2px;
+  padding-top: 3px;
   white-space: nowrap;
 }
 
-.alert-list {
+.alert-items {
   display: flex;
   gap: 28px;
   flex-wrap: wrap;
@@ -455,13 +377,13 @@ const headline = computed(() => {
 
 .alert-item {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
   font-size: 15.5px;
   line-height: 1.5;
 }
 
-.alert-item::before {
-  content: "";
+.alert-dot {
   width: 7px;
   height: 7px;
   margin-top: 8px;
@@ -469,15 +391,8 @@ const headline = computed(() => {
   background: #d4a017;
 }
 
-.alert-item.high::before {
+.alert-item.high .alert-dot {
   background: var(--accent);
-}
-
-.alert-time {
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--muted);
-  padding-top: 3px;
 }
 
 .alert-item.high .alert-text {
@@ -489,130 +404,148 @@ const headline = computed(() => {
   color: #7a5a00;
 }
 
+.alert-time {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
 /* ---------- Layout ---------- */
 
-.console-grid {
+.prompter-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.85fr);
   gap: 24px;
-  padding: 24px 36px 0;
+  padding: 26px 36px 0;
+  align-items: start;
 }
 
-.console-main,
-.console-side {
+.script-column {
   display: grid;
-  gap: 24px;
-  align-content: start;
+  gap: 22px;
 }
 
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 26px 28px;
-}
-
-.panel-kicker {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 18px;
-}
-
-.panel h2 {
-  margin: 9px 0 0;
-  font-size: 24px;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 700;
-}
-
-/* ---------- Now panel ---------- */
-
-.now-panel {
+.script-card {
   background: var(--accent-soft);
-  border-color: #f2cbbc;
+  border: 1px solid #f0d3c6;
+  border-left: 6px solid var(--accent);
+  border-radius: 16px;
+  padding: 30px 34px 28px;
 }
 
-.now-head {
+.script-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
 }
 
-.now-panel .panel-kicker {
-  color: var(--accent-dark);
-}
-
-.now-time {
+.script-time {
   font-family: var(--mono);
   font-size: 13px;
   color: var(--accent-dark);
   white-space: nowrap;
 }
 
-.now-panel h2 {
-  margin: 16px 0 12px;
-  font-size: 32px;
+.script-card h2 {
+  margin: 18px 0 14px;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 700;
   color: var(--accent-dark);
 }
 
-.now-script {
+.script-text {
   margin: 0;
-  font-size: 21px;
-  line-height: 1.75;
+  font-size: 34px;
+  line-height: 1.62;
   letter-spacing: -0.01em;
-  color: #2b211d;
+  font-weight: 500;
+  color: #241d19;
 }
 
-.now-goal {
+.script-goal {
   display: flex;
   gap: 10px;
-  margin-top: 18px;
-  font-size: 14px;
-  color: var(--muted);
+  margin-top: 22px;
+  font-size: 15px;
+  color: #6b5347;
 }
 
-.now-goal span {
+.script-goal span {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-dark);
   padding-top: 2px;
 }
 
-.seg-bar {
+.progress {
   height: 6px;
-  margin-top: 16px;
+  margin-top: 18px;
   border-radius: 999px;
   background: rgba(228, 87, 46, 0.18);
   overflow: hidden;
 }
 
-.seg-bar span {
+.progress span {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
 }
 
+/* ---------- Next segment ---------- */
+
+.next-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 26px;
+}
+
+.next-card h3 {
+  margin: 12px 0 8px;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.next-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
 /* ---------- Product ---------- */
 
-.product-price {
+.product-column {
+  display: grid;
+  gap: 22px;
+}
+
+.product-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px 28px;
+}
+
+.product-card h2 {
+  margin: 12px 0 14px;
+  font-size: 24px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.price {
   font-family: var(--mono);
-  font-size: 36px;
+  font-size: 38px;
   line-height: 1;
   letter-spacing: -0.04em;
   font-weight: 700;
@@ -621,10 +554,10 @@ const headline = computed(() => {
 
 .product-meta {
   display: flex;
-  gap: 22px;
+  gap: 18px;
   flex-wrap: wrap;
-  margin: 16px 0 8px;
-  font-size: 15px;
+  margin: 14px 0 6px;
+  font-size: 14.5px;
   color: var(--muted);
 }
 
@@ -636,8 +569,8 @@ const headline = computed(() => {
 
 .points li {
   display: flex;
-  gap: 14px;
-  padding: 12px 0;
+  gap: 12px;
+  padding: 13px 0;
   border-top: 1px solid var(--line);
   font-size: 17px;
   line-height: 1.55;
@@ -650,166 +583,92 @@ const headline = computed(() => {
   padding-top: 4px;
 }
 
-.next-row {
+/* ---------- Next products ---------- */
+
+.next-products {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 24px;
+}
+
+.next-list {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  margin-top: 12px;
 }
 
 .next-chip {
-  padding: 5px 10px;
+  padding: 6px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   font-size: 13.5px;
   color: var(--muted);
 }
 
-/* ---------- Timeline ---------- */
-
-.timeline-count {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-  padding-top: 4px;
-}
-
-.timeline {
-  list-style: none;
-  margin: 18px 0 0;
-  padding: 0;
-}
-
-.timeline li {
-  display: grid;
-  grid-template-columns: 62px 1fr;
-  gap: 14px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  opacity: 0.62;
-}
-
-.timeline li.current {
-  opacity: 1;
-  margin: 0 -12px;
-  padding: 14px 12px;
-  border-top-color: transparent;
-  border-radius: 10px;
-  background: var(--accent-soft);
-}
-
-.timeline li.past {
-  opacity: 0.36;
-}
-
-.tl-time {
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-
-.timeline li.current .tl-time {
-  color: var(--accent-dark);
-}
-
-.tl-body strong {
-  font-size: 16.5px;
-  font-weight: 650;
-}
-
-.tl-body p {
-  margin: 5px 0 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--muted);
-}
-
-.timeline li.current .tl-body p {
-  color: #5a4036;
-}
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1100px) {
-  .console-page {
+  .prompter-page {
     margin: -24px -20px -64px;
   }
 
-  .live-hero {
-    padding: 20px 22px 0;
+  .prompter-bar {
+    padding: 16px 22px;
   }
 
-  .alert-strip {
+  .alert-band {
     padding: 14px 22px;
   }
 
-  .console-grid {
+  .prompter-grid {
     grid-template-columns: 1fr;
-    padding: 20px 22px 0;
+    padding: 22px 22px 0;
   }
 
-  .hero-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .hero-hint {
-    grid-column: 1 / -1;
-    padding-top: 10px;
+  .script-text {
+    font-size: 30px;
   }
 }
 
 @media (max-width: 700px) {
-  .hero-title h1 {
-    font-size: 22px;
+  .prompter-title h1 {
+    font-size: 18px;
     white-space: normal;
   }
 
-  .hero-clock {
+  .prompter-clock {
     padding-left: 12px;
   }
 
-  .hero-metrics {
-    grid-template-columns: 1fr;
-    gap: 14px;
+  .prompter-actions {
+    width: 100%;
   }
 
-  .hero-metrics > div {
-    border-right: 0;
-    padding-right: 0;
-    margin-right: 0;
+  .script-card {
+    padding: 22px 20px;
   }
 
-  .hero-metrics strong {
-    font-size: 30px;
+  .script-card h2 {
+    font-size: 24px;
   }
 
-  .alert-list {
-    flex-direction: column;
-    gap: 10px;
+  .script-text {
+    font-size: 24px;
+    line-height: 1.6;
   }
 
-  .panel {
+  .product-card {
     padding: 20px;
   }
 
-  .now-panel h2 {
-    font-size: 26px;
+  .price {
+    font-size: 32px;
   }
 
-  .now-script {
-    font-size: 18px;
-  }
-
-  .product-price {
-    font-size: 28px;
-  }
-
-  .timeline li {
-    grid-template-columns: 52px;
+  .points li {
+    font-size: 16px;
   }
 }
 </style>
