@@ -104,7 +104,7 @@ watch(selectedId, async (id) => {
               :style="{
                 padding: '12px 0 12px 10px',
                 borderBottom: '1px solid var(--line-soft)',
-                borderLeft: s.id === selectedId ? '3px solid var(--red)' : '3px solid transparent',
+                borderLeft: s.id === selectedId ? '4px solid var(--blue)' : '4px solid transparent',
                 cursor: 'pointer',
               }"
               @click="selectedId = s.id"
@@ -148,7 +148,7 @@ watch(selectedId, async (id) => {
                   <button class="btn btn-sm" @click="setStatus(clip, 'rejected')">拒绝</button>
                 </div>
               </div>
-              <div class="bar" style="margin-top:10px"><span :style="{ width: `${clip.score}%`, background: clip.score > 85 ? '#d71920' : '#111' }" /></div>
+              <div class="bar" style="margin-top:10px"><span :style="{ width: `${clip.score}%`, background: clip.score > 85 ? '#1f4bff' : '#0f1115' }" /></div>
             </div>
           </div>
         </div>

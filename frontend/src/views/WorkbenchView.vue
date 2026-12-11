@@ -107,9 +107,6 @@ watch(merchantId, async (id) => {
     >
       <template #actions>
         <button class="btn btn-sm" @click="router.push('/merchants')">商家档案</button>
-        <button class="btn btn-sm btn-dark" :disabled="generating" @click="generate">
-          {{ generating ? '生成中…' : '生成 3 版脚本 →' }}
-        </button>
       </template>
     </PageHeader>
 
@@ -117,19 +114,17 @@ watch(merchantId, async (id) => {
     <div v-else-if="error" class="empty">{{ error }}</div>
 
     <template v-else>
-      <div class="card dark" style="margin-bottom:20px">
-        <div class="spread" style="flex-wrap:wrap">
-          <div class="row" style="gap:20px">
-            <div><span class="card-kicker">Step 01</span><div class="small" style="color:#fcfbf7">Brief</div></div>
-            <span class="mono" style="color:rgba(252,251,247,.35)">→</span>
-            <div><span class="card-kicker">Step 02</span><div class="small" style="color:#fcfbf7">Generate</div></div>
-            <span class="mono" style="color:rgba(252,251,247,.35)">→</span>
-            <div><span class="card-kicker">Step 03</span><div class="small" style="color:#fcfbf7">Human Review</div></div>
-            <span class="mono" style="color:rgba(252,251,247,.35)">→</span>
-            <div><span class="card-kicker">Step 04</span><div class="small" style="color:#fcfbf7">Produce</div></div>
-          </div>
-          <span class="tag" style="border-color:#fcfbf7;color:#fcfbf7">HUMAN IN THE LOOP</span>
+      <div class="flow-card">
+        <div class="flow-steps">
+          <span class="flow-step is-active"><span class="flow-num">01</span>Brief</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><span class="flow-num">02</span>Generate</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><span class="flow-num">03</span>Human Review</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><span class="flow-num">04</span>Produce</span>
         </div>
+        <span class="tag tag-red">HUMAN IN THE LOOP</span>
       </div>
 
       <div class="grid">
@@ -235,7 +230,7 @@ watch(merchantId, async (id) => {
           </div>
           <div class="script-foot">
             <span class="tiny muted">¥{{ (v.cost_cents / 100).toFixed(2) }} · {{ v.model }}</span>
-            <button class="btn btn-sm btn-dark" :disabled="adopting === i" @click="adopt(v, i)">
+            <button class="btn btn-sm" :disabled="adopting === i" @click="adopt(v, i)">
               {{ adopting === i ? '提交中…' : '采纳 →' }}
             </button>
           </div>
