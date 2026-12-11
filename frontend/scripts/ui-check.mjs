@@ -37,7 +37,9 @@ await page.screenshot({ path: '../docs/ui-insights.png', fullPage: false })
 
 await page.goto(`${base}/live-console`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(700)
-console.log('live console:', await page.locator('.live-title h1').innerText())
+console.log('live console:', await page.locator('.hero-title h1').innerText())
+await page.waitForSelector('.timeline li.current')
+console.log('current segment:', await page.locator('.now-panel h2').innerText())
 await page.screenshot({ path: '../docs/ui-live-console.png', fullPage: false })
 
 await page.goto(`${base}/live`, { waitUntil: 'networkidle' })

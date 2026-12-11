@@ -406,8 +406,8 @@ button {
 
 .content {
   width: 100%;
-  max-width: 1520px;
-  padding: 32px 36px 72px;
+  max-width: 1460px;
+  padding: 40px 40px 96px;
 }
 
 /* Dark route: live console becomes an immersive mode */
@@ -418,6 +418,22 @@ button {
 
 .shell-dark .brand {
   border-bottom-color: #23252c;
+}
+
+.shell-dark .brand-mark {
+  background: #34d399;
+}
+
+/* Live route keeps the light shell but swaps its accent to on-air orange */
+.shell-live .nav-item.router-link-active,
+.shell-live .nav-item.active {
+  background: #fff1eb;
+  color: #b83f1c;
+  box-shadow: inset 3px 0 0 #e4572e;
+}
+
+.shell-dark .brand-mark::after {
+  border-color: #0c0d10;
 }
 
 .shell-dark .brand-name {
@@ -439,9 +455,9 @@ button {
 
 .shell-dark .nav-item.router-link-active,
 .shell-dark .nav-item.active {
-  background: #151a2e;
-  color: #8ea8ff;
-  box-shadow: inset 3px 0 0 #5b7cff;
+  background: #12241c;
+  color: #6ee7b7;
+  box-shadow: inset 3px 0 0 #34d399;
 }
 
 .shell-dark .sidebar-foot {
@@ -471,9 +487,9 @@ button {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 24px;
   align-items: start;
-  padding-bottom: 22px;
+  padding-bottom: 28px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
+  margin-bottom: 34px;
 }
 
 .page-index {
@@ -521,7 +537,7 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 24px;
+  padding-top: 30px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -531,7 +547,7 @@ button {
 .grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 18px;
+  gap: 28px;
 }
 
 .col-2 { grid-column: span 2; }
@@ -553,13 +569,13 @@ button {
   border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
-  margin-bottom: 28px;
+  margin-bottom: 40px;
 }
 
 .focus-main {
   background: var(--accent);
   color: #fff;
-  padding: 26px 28px;
+  padding: 32px 34px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -602,17 +618,29 @@ button {
   align-items: center;
   gap: 6px;
   align-self: flex-start;
-  padding: 7px 12px;
+  padding: 8px 13px;
+  border: 0;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  background: #ffffff;
+  color: var(--accent-600);
   font-size: 12px;
-  font-weight: 600;
-  transition: background 130ms ease;
+  font-weight: 650;
+  transition: background 130ms ease, transform 130ms ease;
 }
 
 .focus-link:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: #eef2ff;
+  transform: translateY(-1px);
+}
+
+.focus-link:active {
+  transform: translateY(0);
+}
+
+.focus-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .focus-metrics {
@@ -624,7 +652,7 @@ button {
 
 .focus-metric {
   min-width: 0;
-  padding: 22px 20px;
+  padding: 28px 24px;
   border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -673,7 +701,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 22px;
+  padding: 28px;
   min-width: 0;
 }
 
@@ -706,7 +734,7 @@ button {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 22px;
 }
 
 .card-kicker {
@@ -751,7 +779,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 128px;
+  min-height: 140px;
 }
 
 .stat-label {
@@ -809,8 +837,8 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
-  margin: 36px 0 16px;
-  padding-bottom: 11px;
+  margin: 52px 0 20px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1068,7 +1096,7 @@ button {
 
 .table th {
   text-align: left;
-  padding: 9px 10px;
+  padding: 11px 12px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
   font-family: var(--mono);
@@ -1089,7 +1117,7 @@ button {
 }
 
 .table td {
-  padding: 12px 10px;
+  padding: 15px 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
   color: var(--ink-2);
@@ -1238,7 +1266,7 @@ button {
 .script-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px;
 }
 
 .script-card {
@@ -1256,7 +1284,7 @@ button {
 }
 
 .script-head {
-  padding: 16px 18px 14px;
+  padding: 20px 22px 18px;
   border-bottom: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
@@ -1287,7 +1315,7 @@ button {
 }
 
 .script-body {
-  padding: 14px 18px;
+  padding: 18px 22px;
   flex: 1;
 }
 
@@ -1325,7 +1353,7 @@ button {
 }
 
 .script-foot {
-  padding: 12px 18px;
+  padding: 14px 22px;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -1360,7 +1388,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-2);
-  margin-bottom: 18px;
+  margin-bottom: 24px;
   overflow-x: auto;
 }
 
@@ -1432,11 +1460,11 @@ button {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 12px 16px;
+  padding: 14px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-  margin-bottom: 18px;
+  margin-bottom: 24px;
 }
 
 .flow-steps {
@@ -1608,7 +1636,11 @@ button {
   }
 
   .content {
-    padding: 24px 20px 60px;
+    padding: 28px 22px 64px;
+  }
+
+  .grid {
+    gap: 20px;
   }
 
   .page-head {
@@ -1654,7 +1686,7 @@ button {
   }
 
   .grid {
-    gap: 12px;
+    gap: 16px;
   }
 
   .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9, .col-12 {
@@ -1666,8 +1698,12 @@ button {
   }
 
   .card {
-    padding: 16px;
+    padding: 20px;
     border-radius: 14px;
+  }
+
+  .section-head {
+    margin: 40px 0 16px;
   }
 
   .focus-metrics {

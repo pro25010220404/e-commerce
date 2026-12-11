@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, formatMoney, statusLabel } from '../api'
-import type { Clip, LiveSession, Product } from '../types'
-import EChart from '../components/EChart.vue'
+import { api, formatMoney } from '../api'
+import type { LiveSession, Product } from '../types'
+
+interface TimelineSegment {
+  start_s: number
+  end_s: number
+  label: string
+  goal: string
+  script: string
+}
 
 interface ConsoleData {
   session: LiveSession & { merchant_name?: string }
@@ -17,12 +24,8 @@ interface ConsoleData {
   }
   current_product: (Product & { state: string; sold: number }) | null
   next_products: (Product & { state: string; sold: number })[]
-  products: (Product & { state: string; sold: number })[]
-  trend: { t: string; online: number; clicks: number }[]
-  chat: { user: string; text: string; type: string }[]
   alerts: { level: string; text: string; time: string }[]
-  tips: { label: string; text: string }[]
-  clips: Clip[]
+  timeline: TimelineSegment[]
 }
 
 const data = ref<ConsoleData | null>(null)
@@ -37,6 +40,16 @@ function formatClock(seconds: number) {
   const m = Math.floor((seconds % 3600) / 60)
   const s = seconds % 60
   return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+function shortClock(seconds: number) {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function segmentClock(seconds: number) {
+  return formatClock(seconds).slice(0, 5)
 }
 
 async function load() {
@@ -70,66 +83,35 @@ onBeforeUnmount(() => {
   if (timer) window.clearInterval(timer)
 })
 
-const trendOption = computed(() => {
-  const rows = data.value?.trend || []
-  return {
-    backgroundColor: 'transparent',
-    grid: { left: 42, right: 42, top: 22, bottom: 26 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#0c0d10',
-      borderColor: '#262931',
-      textStyle: { color: '#e8eaed', fontSize: 11 },
-    },
-    xAxis: {
-      type: 'category',
-      data: rows.map((r) => r.t),
-      axisLine: { lineStyle: { color: '#262931' } },
-      axisTick: { show: false },
-      axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
-    },
-    yAxis: [
-      {
-        type: 'value',
-        splitLine: { lineStyle: { color: '#1d2027', type: 'dashed' } },
-        axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
-      },
-      {
-        type: 'value',
-        splitLine: { show: false },
-        axisLabel: { color: '#7b808a', fontSize: 9, fontFamily: 'monospace' },
-      },
-    ],
-    series: [
-      {
-        name: '在线',
-        type: 'line',
-        data: rows.map((r) => r.online),
-        symbol: 'none',
-        lineStyle: { color: '#34d399', width: 2 },
-        areaStyle: { color: 'rgba(52,211,153,.12)' },
-      },
-      {
-        name: '点击',
-        type: 'line',
-        yAxisIndex: 1,
-        data: rows.map((r) => r.clicks),
-        symbol: 'none',
-        lineStyle: { color: '#5b7cff', width: 1.5 },
-      },
-    ],
-  }
+const timeline = computed(() => data.value?.timeline || [])
+
+const currentIndex = computed(() => {
+  const rows = timeline.value
+  if (!rows.length) return -1
+  const idx = rows.findIndex((row) => elapsed.value >= row.start_s && elapsed.value < row.end_s)
+  return idx >= 0 ? idx : rows.length - 1
 })
 
-const kpis = computed(() => {
+const currentSegment = computed(() => timeline.value[currentIndex.value] || null)
+
+const remaining = computed(() => {
+  const seg = currentSegment.value
+  if (!seg) return '—'
+  return shortClock(Math.max(0, seg.end_s - elapsed.value))
+})
+
+const segmentProgress = computed(() => {
+  const seg = currentSegment.value
+  if (!seg) return 0
+  return Math.min(100, Math.max(0, ((elapsed.value - seg.start_s) / (seg.end_s - seg.start_s)) * 100))
+})
+
+const headline = computed(() => {
   if (!data.value) return []
   return [
     { label: '在线人数', value: online.value.toLocaleString('zh-CN'), unit: '人' },
-    { label: '平均停留', value: `${Math.floor(data.value.metrics.avg_stay_s / 60)}′${String(data.value.metrics.avg_stay_s % 60).padStart(2, '0')}″`, unit: '' },
-    { label: '商品点击', value: data.value.metrics.clicks.toString(), unit: '次' },
-    { label: '成交订单', value: data.value.metrics.orders.toString(), unit: '单' },
     { label: '直播 GMV', value: formatMoney(data.value.metrics.gmv), unit: '' },
-    { label: '违规提醒', value: data.value.metrics.violations.toString(), unit: '条' },
+    { label: '成交订单', value: data.value.metrics.orders.toString(), unit: '单' },
   ]
 })
 </script>
@@ -140,162 +122,105 @@ const kpis = computed(() => {
     <div v-else-if="error" class="console-empty">{{ error }}</div>
 
     <template v-else-if="data">
-      <header class="live-bar">
-        <div class="live-state">
-          <span class="live-dot" />
-          <span>LIVE</span>
+      <header class="live-hero">
+        <div class="hero-top">
+          <span class="live-badge"><i class="live-dot" />LIVE</span>
+          <div class="hero-title">
+            <div class="hero-kicker">{{ data.session.merchant_name }} / 直播中控</div>
+            <h1>{{ data.session.title }}</h1>
+          </div>
+          <div class="hero-clock">
+            <span>已播</span>
+            <strong>{{ formatClock(elapsed) }}</strong>
+          </div>
+          <div class="hero-actions">
+            <button class="hero-btn">切下一件 →</button>
+            <button class="hero-btn ghost">结束直播</button>
+          </div>
         </div>
-        <div class="live-title">
-          <div class="live-kicker">{{ data.session.merchant_name }} / 直播中控</div>
-          <h1>{{ data.session.title }}</h1>
-        </div>
-        <div class="live-time">
-          <div class="live-kicker">已播时长</div>
-          <div class="live-clock">{{ formatClock(elapsed) }}</div>
-        </div>
-        <div class="live-actions">
-          <button class="console-btn">切下一件 →</button>
-          <button class="console-btn console-btn-red">结束直播</button>
+
+        <div class="hero-metrics">
+          <div v-for="k in headline" :key="k.label">
+            <span>{{ k.label }}</span>
+            <strong>{{ k.value }}<em v-if="k.unit">{{ k.unit }}</em></strong>
+          </div>
+          <p class="hero-hint">先看话术，再看系统提醒。</p>
         </div>
       </header>
 
-      <div class="kpi-strip">
-        <div v-for="(k, i) in kpis" :key="k.label" class="console-kpi" :class="{ alert: i === 5 }">
-          <div class="console-label">{{ k.label }}</div>
-          <div class="console-value">{{ k.value }}<span v-if="k.unit" class="console-unit">{{ k.unit }}</span></div>
+      <div v-if="data.alerts.length" class="alert-strip">
+        <div class="alert-head">系统提醒 · {{ data.alerts.length }}</div>
+        <div class="alert-list">
+          <div v-for="alert in data.alerts" :key="alert.text" class="alert-item" :class="alert.level">
+            <span class="alert-time">{{ alert.time }}</span>
+            <span class="alert-text">{{ alert.text }}</span>
+          </div>
         </div>
       </div>
 
       <div class="console-grid">
         <div class="console-main">
-          <section class="console-panel current-panel">
-            <div class="console-panel-head">
-              <div>
-                <div class="console-label">On Stage / 当前讲解</div>
-                <h2>{{ data.current_product?.name || '未排品' }}</h2>
-              </div>
-              <span class="console-tag">讲解中</span>
+          <section v-if="currentSegment" class="panel now-panel">
+            <div class="now-head">
+              <span class="panel-kicker">现在该说什么</span>
+              <span class="now-time">
+                {{ segmentClock(currentSegment.start_s) }}–{{ segmentClock(currentSegment.end_s) }} · 本段剩 {{ remaining }}
+              </span>
             </div>
-            <div class="current-body">
-              <div class="product-visual">
-                <div class="product-swatch" />
-                <div class="product-visual-label">60S / COTTON</div>
-              </div>
-              <div class="current-info">
-                <div class="current-price">¥{{ data.current_product?.price }}</div>
-                <div class="current-meta">
-                  <span>库存 {{ data.current_product?.stock }}</span>
-                  <span>佣金 {{ Math.round((data.current_product?.commission_rate || 0) * 100) }}%</span>
-                  <span>已售 {{ data.current_product?.sold }}</span>
-                </div>
-                <div class="current-points">
-                  <span v-for="point in data.current_product?.selling_points || []" :key="point">{{ point }}</span>
-                </div>
-                <div class="next-row">
-                  <span class="console-label">NEXT</span>
-                  <span v-for="p in data.next_products" :key="p.id" class="next-chip">{{ p.name }}</span>
-                </div>
-              </div>
-            </div>
+            <h2>{{ currentSegment.label }}</h2>
+            <p class="now-script">{{ currentSegment.script }}</p>
+            <div class="now-goal"><span>本段目标</span>{{ currentSegment.goal }}</div>
+            <div class="seg-bar"><span :style="{ width: `${segmentProgress}%` }" /></div>
           </section>
 
-          <section class="console-panel">
-            <div class="console-panel-head">
+          <section v-if="data.current_product" class="panel product-panel">
+            <div class="panel-head">
               <div>
-                <div class="console-label">Realtime / 实时趋势</div>
-                <h2>在线与点击</h2>
+                <span class="panel-kicker">当前商品 · 卖点</span>
+                <h2>{{ data.current_product.name }}</h2>
               </div>
-              <div class="legend">
-                <span><i class="legend-red" />在线</span>
-                <span><i class="legend-green" />点击</span>
-              </div>
+              <div class="product-price">¥{{ data.current_product.price }}</div>
             </div>
-            <EChart :option="trendOption" height="230px" />
-          </section>
-
-          <section class="console-panel">
-            <div class="console-panel-head">
-              <div>
-                <div class="console-label">Lineup / 排品</div>
-                <h2>讲解顺序</h2>
-              </div>
-              <span class="console-tag console-tag-muted">{{ data.products.length }} SKUS</span>
+            <div class="product-meta">
+              <span>库存 {{ data.current_product.stock }}</span>
+              <span>已售 {{ data.current_product.sold }}</span>
+              <span>佣金 {{ Math.round((data.current_product.commission_rate || 0) * 100) }}%</span>
             </div>
-            <div class="console-table-wrap">
-              <table class="console-table">
-                <thead>
-                  <tr><th>#</th><th>商品</th><th>价格</th><th>库存</th><th>已售</th><th>状态</th></tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(p, i) in data.products" :key="p.id" :class="{ active: p.state === '讲解中' }">
-                    <td class="mono">{{ String(i + 1).padStart(2, '0') }}</td>
-                    <td>{{ p.name }}</td>
-                    <td class="mono">¥{{ p.price }}</td>
-                    <td class="mono">{{ p.stock }}</td>
-                    <td class="mono">{{ p.sold }}</td>
-                    <td><span class="console-tag" :class="{ 'console-tag-live': p.state === '讲解中' }">{{ p.state }}</span></td>
-                  </tr>
-                </tbody>
-              </table>
+            <ul class="points">
+              <li v-for="(point, i) in data.current_product.selling_points" :key="point">
+                <span>{{ String(i + 1).padStart(2, '0') }}</span>
+                {{ point }}
+              </li>
+            </ul>
+            <div class="next-row">
+              <span class="panel-kicker">下一件</span>
+              <span v-for="p in data.next_products" :key="p.id" class="next-chip">{{ p.name }}</span>
             </div>
           </section>
         </div>
 
         <aside class="console-side">
-          <section class="console-panel alert-panel">
-            <div class="console-panel-head">
+          <section class="panel timeline-panel">
+            <div class="panel-head">
               <div>
-                <div class="console-label">Alerts / 实时提醒</div>
-                <h2>需要立刻处理</h2>
+                <span class="panel-kicker">话术时间轴</span>
+                <h2>按时间走</h2>
               </div>
-              <span class="console-tag console-tag-red">AI</span>
+              <span class="timeline-count">{{ timeline.length }} 段</span>
             </div>
-            <div v-for="alert in data.alerts" :key="alert.text" class="alert-row" :class="alert.level">
-              <span class="alert-time mono">{{ alert.time }}</span>
-              <span class="alert-text">{{ alert.text }}</span>
-            </div>
-          </section>
-
-          <section class="console-panel">
-            <div class="console-panel-head">
-              <div>
-                <div class="console-label">Cues / 话术提示</div>
-                <h2>现在该说什么</h2>
-              </div>
-            </div>
-            <div v-for="tip in data.tips" :key="tip.label" class="cue-row">
-              <span class="cue-label">{{ tip.label }}</span>
-              <span class="cue-text">{{ tip.text }}</span>
-            </div>
-          </section>
-
-          <section class="console-panel">
-            <div class="console-panel-head">
-              <div>
-                <div class="console-label">Chat / 实时互动</div>
-                <h2>观众在问什么</h2>
-              </div>
-              <span class="console-tag console-tag-muted">LIVE</span>
-            </div>
-            <div v-for="msg in data.chat" :key="msg.user + msg.text" class="chat-row" :class="{ question: msg.type === 'question' }">
-              <span class="chat-user">{{ msg.user }}</span>
-              <span class="chat-text">{{ msg.text }}</span>
-            </div>
-          </section>
-
-          <section class="console-panel">
-            <div class="console-panel-head">
-              <div>
-                <div class="console-label">Clips / 切片候选</div>
-                <h2>刚生成的高光</h2>
-              </div>
-              <span class="console-tag console-tag-muted">TOP 3</span>
-            </div>
-            <div v-for="clip in data.clips" :key="clip.id" class="clip-row">
-              <span class="clip-score mono">{{ clip.score }}</span>
-              <span class="clip-text">{{ clip.reason }}</span>
-              <span class="clip-status">{{ statusLabel(clip.status) }}</span>
-            </div>
+            <ol class="timeline">
+              <li
+                v-for="(seg, i) in timeline"
+                :key="seg.start_s"
+                :class="{ current: i === currentIndex, past: i < currentIndex }"
+              >
+                <div class="tl-time">{{ segmentClock(seg.start_s) }}<br />{{ segmentClock(seg.end_s) }}</div>
+                <div class="tl-body">
+                  <strong>{{ seg.label }}</strong>
+                  <p>{{ seg.script }}</p>
+                </div>
+              </li>
+            </ol>
           </section>
         </aside>
       </div>
@@ -305,25 +230,19 @@ const kpis = computed(() => {
 
 <style scoped>
 .console-page {
-  --c-bg: #0c0d10;
-  --c-panel: #13151a;
-  --c-panel-2: #191b21;
-  --c-line: #262931;
-  --c-text: #e8eaed;
-  --c-muted: #7b808a;
-  --c-red: #f87171;
-  --c-green: #34d399;
-  --c-amber: #fbbf24;
-  --c-blue: #5b7cff;
+  --accent: #e4572e;
+  --accent-dark: #b83f1c;
+  --accent-soft: #fff1eb;
+  --ink: #141414;
+  --muted: #6b6b6b;
+  --line: #e5e1d8;
+  --canvas: #f6f4ef;
+  --surface: #ffffff;
   margin: -32px -36px -72px;
-  padding: 22px 28px 52px;
+  padding: 0 0 64px;
   min-height: calc(100vh - 58px);
-  background-color: var(--c-bg);
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 72px 72px;
-  color: var(--c-text);
+  background: var(--canvas);
+  color: var(--ink);
 }
 
 .console-loading,
@@ -331,545 +250,566 @@ const kpis = computed(() => {
   padding: 80px 0;
   text-align: center;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--c-muted);
+  color: var(--muted);
 }
 
-.live-bar {
+/* ---------- Hero ---------- */
+
+.live-hero {
+  background: var(--accent);
+  color: #fff;
+  padding: 26px 36px 0;
+  border-bottom: 3px solid var(--accent-dark);
+}
+
+.hero-top {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding-bottom: 16px;
-  border-bottom: 2px solid var(--c-line);
+  flex-wrap: wrap;
 }
 
-.live-state {
+.live-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--c-green);
-  color: #101010;
-  border: 2px solid var(--c-text);
-  padding: 6px 9px;
+  background: #141414;
+  color: #fff;
+  padding: 8px 12px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
 }
 
 .live-dot {
-  width: 7px;
-  height: 7px;
-  background: #101010;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
   animation: pulse 1.2s steps(2, start) infinite;
 }
 
 @keyframes pulse {
-  50% { opacity: 0.15; }
+  50% { opacity: 0.2; }
 }
 
-.live-title {
+.hero-title {
   flex: 1;
   min-width: 0;
 }
 
-.live-kicker {
+.hero-kicker {
   font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.16em;
+  font-size: 12px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--c-muted);
+  color: rgba(255, 255, 255, 0.72);
 }
 
-.live-title h1 {
-  margin: 3px 0 0;
-  font-family: var(--display);
-  font-size: 24px;
+.hero-title h1 {
+  margin: 4px 0 0;
+  font-size: 30px;
   line-height: 1.15;
   letter-spacing: -0.03em;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.live-time {
-  border-left: 1px solid var(--c-line);
+.hero-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   padding-left: 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-.live-clock {
-  margin-top: 3px;
+.hero-clock span {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.hero-clock strong {
   font-family: var(--mono);
   font-size: 24px;
-  letter-spacing: 0.04em;
-  color: var(--c-green);
+  letter-spacing: 0.02em;
+  font-weight: 600;
 }
 
-.live-actions {
+.hero-actions {
   display: flex;
   gap: 8px;
 }
 
-.console-btn {
-  border: 1.5px solid var(--c-line);
+.hero-btn {
+  border: 1px solid rgba(255, 255, 255, 0.55);
   background: transparent;
-  color: var(--c-text);
-  padding: 8px 12px;
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 120ms ease;
 }
 
-.console-btn:hover {
-  background: var(--c-text);
-  color: #101010;
-  border-color: var(--c-text);
+.hero-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
-.console-btn-red {
-  border-color: var(--c-red);
-  color: var(--c-red);
+.hero-btn.ghost {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.78);
 }
 
-.console-btn-red:hover {
-  background: var(--c-red);
-  color: #101010;
-  border-color: var(--c-red);
-}
-
-.kpi-strip {
+.hero-metrics {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  border: 2px solid var(--c-text);
-  margin-top: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(190px, 0.9fr);
+  gap: 0;
+  margin-top: 22px;
+  padding: 20px 0 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
 }
 
-.console-kpi {
-  padding: 14px 13px 12px;
-  border-right: 1.5px solid var(--c-line);
+.hero-metrics > div {
+  padding-right: 24px;
+  margin-right: 24px;
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.console-kpi:last-child {
+.hero-metrics > div:nth-child(3) {
   border-right: 0;
 }
 
-.console-kpi:nth-child(1) { background: #171a20; }
-.console-kpi.alert { background: rgba(255, 106, 90, 0.14); }
-
-.console-kpi.alert .console-value {
-  color: var(--c-amber);
-}
-
-.console-label {
+.hero-metrics span {
   font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.14em;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--c-muted);
+  color: rgba(255, 255, 255, 0.72);
 }
 
-.console-value {
-  margin-top: 7px;
-  font-family: var(--display);
-  font-size: 27px;
+.hero-metrics strong {
+  font-size: 38px;
   line-height: 1;
   letter-spacing: -0.04em;
-  font-weight: 900;
+  font-weight: 700;
 }
 
-.console-unit {
-  margin-left: 3px;
-  font-family: var(--mono);
-  font-size: 9px;
-  color: var(--c-muted);
+.hero-metrics em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  margin-left: 5px;
 }
+
+.hero-hint {
+  display: flex;
+  align-items: flex-end;
+  margin: 0;
+  padding-bottom: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ---------- Alert strip ---------- */
+
+.alert-strip {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 16px 36px;
+  background: #fff7f3;
+  border-bottom: 1px solid #f0cfc2;
+}
+
+.alert-head {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-dark);
+  padding-top: 2px;
+  white-space: nowrap;
+}
+
+.alert-list {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.alert-item {
+  display: flex;
+  gap: 10px;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+
+.alert-item::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: 8px;
+  flex: 0 0 auto;
+  background: #d4a017;
+}
+
+.alert-item.high::before {
+  background: var(--accent);
+}
+
+.alert-time {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  padding-top: 3px;
+}
+
+.alert-item.high .alert-text {
+  color: #a62d12;
+  font-weight: 600;
+}
+
+.alert-item.medium .alert-text {
+  color: #7a5a00;
+}
+
+/* ---------- Layout ---------- */
 
 .console-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.9fr);
-  gap: 16px;
-  margin-top: 16px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  padding: 24px 36px 0;
 }
 
 .console-main,
 .console-side {
   display: grid;
-  gap: 16px;
+  gap: 24px;
   align-content: start;
 }
 
-.console-panel {
-  border: 1.5px solid var(--c-line);
-  background: var(--c-panel);
-  padding: 16px;
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px 28px;
 }
 
-.console-panel-head {
+.panel-kicker {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.panel-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.console-panel-head h2 {
-  margin: 4px 0 0;
-  font-family: var(--display);
-  font-size: 17px;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 900;
-}
-
-.console-tag {
-  display: inline-flex;
-  border: 1.5px solid var(--c-line);
-  padding: 2px 6px;
-  font-family: var(--mono);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-muted);
-  white-space: nowrap;
-}
-
-.console-tag-live {
-  border-color: var(--c-green);
-  color: var(--c-green);
-}
-
-.console-tag-red {
-  border-color: var(--c-red);
-  color: var(--c-red);
-}
-
-.console-tag-muted {
-  color: var(--c-muted);
-}
-
-.current-body {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
   gap: 18px;
 }
 
-.product-visual {
-  position: relative;
-  min-height: 150px;
-  border: 2px solid var(--c-text);
-  background:
-    repeating-linear-gradient(0deg, #1d1d1d, #1d1d1d 9px, #161616 9px, #161616 18px);
+.panel h2 {
+  margin: 9px 0 0;
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+/* ---------- Now panel ---------- */
+
+.now-panel {
+  background: var(--accent-soft);
+  border-color: #f2cbbc;
+}
+
+.now-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.now-panel .panel-kicker {
+  color: var(--accent-dark);
+}
+
+.now-time {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent-dark);
+  white-space: nowrap;
+}
+
+.now-panel h2 {
+  margin: 16px 0 12px;
+  font-size: 32px;
+  color: var(--accent-dark);
+}
+
+.now-script {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.75;
+  letter-spacing: -0.01em;
+  color: #2b211d;
+}
+
+.now-goal {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.now-goal span {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-dark);
+  padding-top: 2px;
+}
+
+.seg-bar {
+  height: 6px;
+  margin-top: 16px;
+  border-radius: 999px;
+  background: rgba(228, 87, 46, 0.18);
   overflow: hidden;
 }
 
-.product-swatch {
-  position: absolute;
-  inset: 24px;
-  border: 2px solid #101010;
-  background: var(--c-blue);
-  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.5);
+.seg-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
-.product-swatch::after {
-  content: "";
-  position: absolute;
-  inset: 22px;
-  border: 2px solid rgba(16, 16, 16, 0.35);
-}
+/* ---------- Product ---------- */
 
-.product-visual-label {
-  position: absolute;
-  left: 8px;
-  bottom: 7px;
+.product-price {
   font-family: var(--mono);
-  font-size: 7px;
-  letter-spacing: 0.14em;
-  color: rgba(242, 239, 230, 0.6);
-}
-
-.current-price {
-  font-family: var(--display);
-  font-size: 38px;
+  font-size: 36px;
   line-height: 1;
-  letter-spacing: -0.05em;
-  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  color: var(--accent);
 }
 
-.current-meta {
+.product-meta {
   display: flex;
-  gap: 16px;
-  margin-top: 9px;
-  font-size: 11px;
-  color: var(--c-muted);
-}
-
-.current-points {
-  display: flex;
+  gap: 22px;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
+  margin: 16px 0 8px;
+  font-size: 15px;
+  color: var(--muted);
 }
 
-.current-points span {
-  border: 1px solid var(--c-line);
-  padding: 3px 6px;
+.points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.points li {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.points li span {
   font-family: var(--mono);
-  font-size: 9px;
-  color: var(--c-muted);
+  font-size: 12px;
+  color: var(--accent);
+  padding-top: 4px;
 }
 
 .next-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .next-chip {
-  border: 1px solid var(--c-line);
-  padding: 3px 6px;
-  font-size: 9.5px;
-  color: var(--c-text);
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--muted);
 }
 
-.legend {
-  display: flex;
-  gap: 14px;
+/* ---------- Timeline ---------- */
+
+.timeline-count {
   font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  color: var(--c-muted);
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 4px;
 }
 
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.timeline {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
 }
 
-.legend i {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-}
-
-.legend-red { background: var(--c-green); }
-.legend-green { background: #5c7cff; }
-
-.console-table-wrap {
-  overflow-x: auto;
-}
-
-.console-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-
-.console-table th {
-  text-align: left;
-  padding: 7px 6px;
-  background: #181b21;
-  border-bottom: 1.5px solid var(--c-line);
-  font-family: var(--mono);
-  font-size: 7px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #e8eaed;
-  font-weight: 700;
-}
-
-.console-table td {
-  padding: 9px 6px;
-  border-bottom: 1px solid #2a2a2a;
-}
-
-.console-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.console-table tr.active td {
-  background: rgba(91, 124, 255, 0.08);
-}
-
-.console-table tr.active td:first-child {
-  box-shadow: inset 3px 0 0 var(--c-green);
-}
-
-.console-table .mono {
-  font-family: var(--mono);
-}
-
-.alert-panel {
-  border-color: var(--c-red);
-}
-
-.alert-row {
-  display: grid;
-  grid-template-columns: 48px 1fr;
-  gap: 8px;
-  padding: 9px 0;
-  border-bottom: 1px solid #2a2a2a;
-}
-
-.alert-row:last-child {
-  border-bottom: 0;
-}
-
-.alert-time {
-  font-size: 8px;
-  color: var(--c-muted);
-}
-
-.alert-text {
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.alert-row.high .alert-text {
-  color: var(--c-red);
-}
-
-.alert-row.medium .alert-text {
-  color: var(--c-amber);
-}
-
-.cue-row {
-  padding: 9px 0;
-  border-bottom: 1px solid #2a2a2a;
-}
-
-.cue-row:last-child {
-  border-bottom: 0;
-}
-
-.cue-label {
-  display: block;
-  margin-bottom: 3px;
-  font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.1em;
-  color: var(--c-blue);
-  text-transform: uppercase;
-}
-
-.cue-text {
-  font-size: 11px;
-  line-height: 1.6;
-  color: var(--c-text);
-}
-
-.chat-row {
+.timeline li {
   display: grid;
   grid-template-columns: 62px 1fr;
-  gap: 8px;
-  padding: 7px 0;
-  border-bottom: 1px solid #2a2a2a;
-  font-size: 11px;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  opacity: 0.62;
 }
 
-.chat-row:last-child {
-  border-bottom: 0;
+.timeline li.current {
+  opacity: 1;
+  margin: 0 -12px;
+  padding: 14px 12px;
+  border-top-color: transparent;
+  border-radius: 10px;
+  background: var(--accent-soft);
 }
 
-.chat-user {
-  color: var(--c-muted);
+.timeline li.past {
+  opacity: 0.36;
+}
+
+.tl-time {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
 }
 
-.chat-row.question .chat-text {
-  color: var(--c-amber);
+.timeline li.current .tl-time {
+  color: var(--accent-dark);
 }
 
-.clip-row {
-  display: grid;
-  grid-template-columns: 30px 1fr auto;
-  gap: 8px;
-  align-items: start;
-  padding: 8px 0;
-  border-bottom: 1px solid #2a2a2a;
-  font-size: 11px;
+.tl-body strong {
+  font-size: 16.5px;
+  font-weight: 650;
 }
 
-.clip-row:last-child {
-  border-bottom: 0;
+.tl-body p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
 }
 
-.clip-score {
-  color: var(--c-green);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
+.timeline li.current .tl-body p {
+  color: #5a4036;
 }
 
-.clip-text {
-  line-height: 1.5;
-}
-
-.clip-status {
-  font-family: var(--mono);
-  font-size: 8px;
-  color: var(--c-muted);
-}
+/* ---------- Responsive ---------- */
 
 @media (max-width: 1100px) {
   .console-page {
     margin: -24px -20px -64px;
-    padding: 20px;
   }
 
-  .kpi-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .live-hero {
+    padding: 20px 22px 0;
   }
 
-  .console-kpi:nth-child(3) {
-    border-right: 0;
+  .alert-strip {
+    padding: 14px 22px;
   }
 
   .console-grid {
     grid-template-columns: 1fr;
+    padding: 20px 22px 0;
+  }
+
+  .hero-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hero-hint {
+    grid-column: 1 / -1;
+    padding-top: 10px;
   }
 }
 
 @media (max-width: 700px) {
-  .live-bar {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .live-title {
-    flex: 1 1 100%;
-    order: 3;
-  }
-
-  .live-time {
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .current-body {
-    grid-template-columns: 1fr;
-  }
-
-  .product-visual {
-    min-height: 110px;
-  }
-
-  .console-value {
+  .hero-title h1 {
     font-size: 22px;
+    white-space: normal;
+  }
+
+  .hero-clock {
+    padding-left: 12px;
+  }
+
+  .hero-metrics {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .hero-metrics > div {
+    border-right: 0;
+    padding-right: 0;
+    margin-right: 0;
+  }
+
+  .hero-metrics strong {
+    font-size: 30px;
+  }
+
+  .alert-list {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .panel {
+    padding: 20px;
+  }
+
+  .now-panel h2 {
+    font-size: 26px;
+  }
+
+  .now-script {
+    font-size: 18px;
+  }
+
+  .product-price {
+    font-size: 28px;
+  }
+
+  .timeline li {
+    grid-template-columns: 52px;
   }
 }
 </style>

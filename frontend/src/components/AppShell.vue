@@ -37,7 +37,7 @@ const today = computed(() => {
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'shell-dark': route.meta.dark }">
+  <div class="app-shell" :class="{ 'shell-dark': route.meta.dark, 'shell-live': route.meta.live }">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark" />
