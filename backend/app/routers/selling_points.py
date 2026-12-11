@@ -16,7 +16,7 @@ from ..services.selling_points import (
     update_selling_point,
 )
 
-router = APIRouter(tags=["selling-points"])
+router = APIRouter(tags=["卖点卡"])
 
 
 @router.post("/api/v1/selling-points/generate", summary="生成卖点卡")

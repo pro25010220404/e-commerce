@@ -20,7 +20,7 @@ from ..serializers import review_dict
 from ..services.text import clean_review, dedupe_key, desensitize
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["reviews"])
+router = APIRouter(tags=["评价管理"])
 
 HEADER_ALIASES = {
     "text": {"text", "content", "review", "评论", "评论内容", "内容"},

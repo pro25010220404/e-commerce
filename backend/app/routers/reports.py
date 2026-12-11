@@ -14,11 +14,11 @@ from ..serializers import content_dict
 from ..services.ai import weekly_summary
 from ..services.reports import generate_weekly_report, get_weekly_report
 
-router = APIRouter(prefix="/api/reports", tags=["reports"])
-v1_router = APIRouter(tags=["reports-v1"])
+router = APIRouter(prefix="/api/reports", tags=["旧版接口·周报"], include_in_schema=False)
+v1_router = APIRouter(tags=["周报"])
 
 
-@router.get("/weekly")
+@router.get("/weekly", summary="周报（旧版）")
 def weekly(
     merchant_id: int | None = None,
     user: User = Depends(get_current_user),

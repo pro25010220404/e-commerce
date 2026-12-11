@@ -16,7 +16,7 @@ from ..schemas import KnowledgeCreate, KnowledgeUpdate
 from ..serializers import knowledge_dict
 from ..services.rag import index_knowledge, search_knowledge
 
-router = APIRouter(tags=["knowledge"])
+router = APIRouter(tags=["知识库"])
 
 KNOWLEDGE_TYPES = {
     "product",

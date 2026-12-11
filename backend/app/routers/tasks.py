@@ -8,7 +8,7 @@ from ..models import User
 from ..serializers import task_dict
 from ..services.tasks import get_task, list_tasks
 
-router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
+router = APIRouter(prefix="/api/v1/tasks", tags=["异步任务"])
 
 
 @router.get("", summary="任务列表")

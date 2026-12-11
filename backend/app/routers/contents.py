@@ -36,10 +36,10 @@ from ..services.scripts import (
 )
 from ..services.tasks import enqueue
 
-router = APIRouter(prefix="/api/contents", tags=["contents"])
+router = APIRouter(prefix="/api/contents", tags=["旧版接口·内容"], include_in_schema=False)
 
 
-@router.get("")
+@router.get("", summary="内容列表（旧版）")
 def list_contents(
     merchant_id: int | None = None,
     status: str | None = None,
@@ -58,7 +58,7 @@ def list_contents(
     return [{**content_dict(c), "merchant_name": merchants.get(c.merchant_id, "")} for c in rows]
 
 
-@router.post("/generate")
+@router.post("/generate", summary="AI 生成脚本（旧版）")
 def generate(
     payload: ScriptGenerateRequest,
     user: User = Depends(require_roles("editor")),
@@ -81,7 +81,7 @@ def generate(
     }
 
 
-@router.post("")
+@router.post("", summary="新建内容（旧版）")
 def create_content(
     payload: ContentCreate,
     request: Request,
@@ -122,7 +122,7 @@ def create_content(
     return content_dict(content)
 
 
-@router.get("/{content_id}")
+@router.get("/{content_id}", summary="内容详情（旧版）")
 def get_content(
     content_id: int,
     user: User = Depends(get_current_user),
@@ -135,7 +135,7 @@ def get_content(
     return content_dict(content)
 
 
-@router.patch("/{content_id}/status")
+@router.patch("/{content_id}/status", summary="内容状态流转（旧版）")
 def update_status(
     content_id: int,
     payload: ContentStatusUpdate,
@@ -183,7 +183,7 @@ def update_status(
 # /api/v1：保留旧接口，新能力只增不改
 # ============================================================
 
-v1_router = APIRouter(tags=["contents-v1"])
+v1_router = APIRouter(tags=["内容管理"])
 
 
 @v1_router.post("/api/v1/contents/generate", summary="生成 3 版脚本")

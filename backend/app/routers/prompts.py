@@ -16,7 +16,7 @@ from ..models import User
 from ..schemas import PromptCreate, PromptUpdate
 from ..services.prompts import create_prompt, list_prompts, prompt_dict, update_prompt
 
-v1_router = APIRouter(prefix="/api/v1/system/prompts", tags=["system-prompts"])
+v1_router = APIRouter(prefix="/api/v1/system/prompts", tags=["提示词"])
 
 
 @v1_router.get("", summary="提示词版本列表")

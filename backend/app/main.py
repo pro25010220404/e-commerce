@@ -117,11 +117,11 @@ async def require_auth(request: Request, call_next):
 app.add_middleware(RequestIdMiddleware)
 
 
-@app.get("/api/health")
+@app.get("/api/health", tags=["系统"], summary="健康检查")
 def health():
     return {"status": "ok", "service": "yanxuan-api", "version": "0.1.0-mvp"}
 
 
-@app.get("/")
+@app.get("/", tags=["系统"], summary="服务入口")
 def root():
     return {"service": "研选社 API", "docs": "/docs", "health": "/api/health"}

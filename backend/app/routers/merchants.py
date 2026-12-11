@@ -13,10 +13,10 @@ from ..schemas import MerchantCreate
 from ..serializers import content_dict, insight_dict, merchant_dict, product_dict
 from ..services.ai import diagnose_merchant
 
-router = APIRouter(prefix="/api/merchants", tags=["merchants"])
+router = APIRouter(prefix="/api/merchants", tags=["旧版接口·商家"], include_in_schema=False)
 
 
-@router.get("")
+@router.get("", summary="商家列表（旧版）")
 def list_merchants(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     merchants = db.query(Merchant).order_by(Merchant.id).all()
     result = []
@@ -28,7 +28,7 @@ def list_merchants(user: User = Depends(get_current_user), db: Session = Depends
     return result
 
 
-@router.post("")
+@router.post("", summary="新建商家（旧版）")
 def create_merchant(
     payload: MerchantCreate,
     request: Request,
@@ -65,7 +65,7 @@ def create_merchant(
     return merchant_dict(merchant)
 
 
-@router.get("/{merchant_id}")
+@router.get("/{merchant_id}", summary="商家详情（旧版）")
 def get_merchant(
     merchant_id: int,
     user: User = Depends(get_current_user),
@@ -112,7 +112,7 @@ def get_merchant(
     return data
 
 
-@router.post("/{merchant_id}/diagnose")
+@router.post("/{merchant_id}/diagnose", summary="商家诊断（旧版）")
 def diagnose(
     merchant_id: int,
     user: User = Depends(require_roles("operator")),

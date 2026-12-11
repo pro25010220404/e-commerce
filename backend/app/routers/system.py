@@ -10,11 +10,11 @@ from ..models import User
 from ..services.metrics import parse_datetime
 from ..services.system import cost_summary, list_audit_logs, system_info
 
-router = APIRouter(prefix="/api/system", tags=["system"])
-v1_router = APIRouter(tags=["system-v1"])
+router = APIRouter(prefix="/api/system", tags=["旧版接口·系统"], include_in_schema=False)
+v1_router = APIRouter(tags=["系统"])
 
 
-@router.get("/info")
+@router.get("/info", summary="系统信息（旧版）")
 def info(user: User = Depends(get_current_user)):
     return {
         "product": "研选社 AI 内容生产与运营系统",

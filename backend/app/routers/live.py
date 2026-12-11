@@ -22,13 +22,13 @@ from ..services.clips import (
 )
 from ..services.tasks import enqueue
 
-router = APIRouter(prefix="/api/live", tags=["live"])
-v1_router = APIRouter(tags=["live-v1"])
+router = APIRouter(prefix="/api/live", tags=["旧版接口·直播"], include_in_schema=False)
+v1_router = APIRouter(tags=["直播切片"])
 
 LIVE_ROLES = ("clipper", "operator", "editor")
 
 
-@router.get("/sessions")
+@router.get("/sessions", summary="直播场次列表（旧版）")
 def list_sessions(
     merchant_id: int | None = None,
     user: User = Depends(get_current_user),
@@ -44,7 +44,7 @@ def list_sessions(
     return [{**session_dict(s), "merchant_name": merchants.get(s.merchant_id, "")} for s in sessions]
 
 
-@router.get("/sessions/{session_id}/clips")
+@router.get("/sessions/{session_id}/clips", summary="直播切片列表（旧版）")
 def list_clips(
     session_id: int,
     user: User = Depends(get_current_user),
@@ -58,7 +58,7 @@ def list_clips(
     return [clip_dict(c) for c in clips]
 
 
-@router.post("/sessions/{session_id}/process")
+@router.post("/sessions/{session_id}/process", summary="直播场次异步处理（旧版）")
 def process_session(
     session_id: int,
     request: Request,
@@ -103,7 +103,7 @@ def process_session(
     return {"session": session_dict(session), "clips": [clip_dict(r) for r in rows]}
 
 
-@router.get("/sessions/{session_id}/console")
+@router.get("/sessions/{session_id}/console", summary="直播控制台（旧版）")
 def console(
     session_id: int,
     user: User = Depends(get_current_user),
@@ -185,7 +185,7 @@ def console(
     }
 
 
-@router.patch("/clips/{clip_id}")
+@router.patch("/clips/{clip_id}", summary="更新切片（旧版）")
 def update_clip(
     clip_id: int,
     payload: ClipStatusUpdate,

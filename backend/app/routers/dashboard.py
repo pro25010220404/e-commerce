@@ -9,10 +9,10 @@ from ..db import get_db
 from ..models import Clip, Content, Insight, Merchant, MetricSnapshot, User
 from ..serializers import content_dict, merchant_dict
 
-router = APIRouter(prefix="/api", tags=["dashboard"])
+router = APIRouter(prefix="/api", tags=["旧版接口·工作台"], include_in_schema=False)
 
 
-@router.get("/dashboard")
+@router.get("/dashboard", summary="工作台概览（旧版）")
 def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     merchants = db.query(Merchant).all()
     contents = db.query(Content).all()

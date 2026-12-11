@@ -10,7 +10,7 @@ from ..schemas import PublishTaskCreate, PublishTaskUpdate
 from ..serializers import publish_task_dict
 from ..services import publish as publish_service
 
-router = APIRouter(prefix="/api/v1/publish/tasks", tags=["publish"])
+router = APIRouter(prefix="/api/v1/publish/tasks", tags=["发布管理"])
 
 
 @router.post("", summary="创建发布任务（幂等）")

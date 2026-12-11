@@ -10,7 +10,7 @@ from ..models import Content, User
 from ..schemas import QCCheckRequest
 from ..services.compliance import check_content, check_text
 
-router = APIRouter(prefix="/api", tags=["qc"])
+router = APIRouter(prefix="/api", tags=["合规质检"])
 
 
 @router.post("/v1/qc/check", summary="内容合规质检")

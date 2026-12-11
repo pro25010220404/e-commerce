@@ -11,10 +11,10 @@ from ..schemas import InsightAnalyzeRequest, InsightUpdateRequest
 from ..serializers import insight_dict
 from ..services.insights import INSIGHT_KINDS, analyze_merchant_insights, update_insight
 
-router = APIRouter(prefix="/api", tags=["insights"])
+router = APIRouter(prefix="/api", tags=["经营洞察"])
 
 
-@router.get("/merchants/{merchant_id}/insights")
+@router.get("/merchants/{merchant_id}/insights", summary="商家洞察列表（旧版）", include_in_schema=False)
 def list_insights(
     merchant_id: int,
     user: User = Depends(get_current_user),
@@ -75,7 +75,7 @@ def analyze_v1(
     )
 
 
-@router.post("/insights/analyze")
+@router.post("/insights/analyze", summary="评论洞察分析（旧版）", include_in_schema=False)
 def analyze_legacy(
     payload: InsightAnalyzeRequest,
     request: Request,

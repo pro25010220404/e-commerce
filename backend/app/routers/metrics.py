@@ -25,7 +25,7 @@ from ..services.metrics import (
     parse_tabular,
 )
 
-router = APIRouter(tags=["metrics-v1"])
+router = APIRouter(tags=["数据指标"])
 
 
 def _form_int(value: Any, *, field: str) -> int | None:

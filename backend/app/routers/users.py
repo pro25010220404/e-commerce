@@ -7,8 +7,8 @@ from ..core.security import create_access_token, get_current_user, verify_passwo
 from ..db import get_db
 from ..models import User
 
-v1_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-legacy_router = APIRouter(prefix="/api/auth", tags=["auth"])
+v1_router = APIRouter(prefix="/api/v1/auth", tags=["认证"])
+legacy_router = APIRouter(prefix="/api/auth", tags=["旧版接口·认证"], include_in_schema=False)
 
 ROLE_LABELS = {
     "admin": "管理员",
@@ -28,8 +28,8 @@ def public_user(user: User) -> dict:
     return {"username": user.username, "name": user.name, "role": ROLE_LABELS.get(user.role, user.role)}
 
 
-@legacy_router.post("/login")
-@v1_router.post("/login")
+@legacy_router.post("/login", summary="登录（旧版）")
+@v1_router.post("/login", summary="登录")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == payload.username.strip()).first()
     if user is None or user.status != "active" or not verify_password(payload.password, user.password_hash):
@@ -41,7 +41,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     }
 
 
-@legacy_router.get("/me")
-@v1_router.get("/me")
+@legacy_router.get("/me", summary="当前用户（旧版）")
+@v1_router.get("/me", summary="当前用户")
 def me(user: User = Depends(get_current_user)):
     return public_user(user)
